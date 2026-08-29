@@ -1,0 +1,35 @@
+{
+  "name": "form-automation-desktop",
+  "version": "1.0.0",
+  "description": "Semi-automated web form submission tool with visible Chrome, manual pause checkpoints, and local SQLite storage.",
+  "main": "src/main/main.js",
+  "scripts": {
+    "build:app": "cd app && npm install && npm run build",
+    "start": "npm run build:app && electron .",
+    "dist": "npm run build:app && electron-builder"
+  },
+  "author": "",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "better-sqlite3": "^11.3.0"
+  },
+  "devDependencies": {
+    "@electron/rebuild": "^4.2.0",
+    "electron": "^32.1.2",
+    "electron-builder": "^25.1.7"
+  },
+  "build": {
+    "appId": "com.local.formautomation",
+    "productName": "Form Automation",
+    "files": [
+      "src/**/*",
+      "app/dist/**/*",
+      "preload.js",
+      "package.json"
+    ],
+    "win": {
+      "target": "portable",
+      "signAndEditExecutable": false
+    }
+  }
+}

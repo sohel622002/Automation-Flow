@@ -1,0 +1,217 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Source Code Pro", Consolas, monospace;
+
+  --radius: 0px;
+  --radius-xs: 0px;
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-2xl: 0px;
+  --radius-3xl: 0px;
+  --radius-4xl: 0px;
+  --radius-full: 0px;
+
+  --color-background: var(--color-background);
+  --color-foreground: var(--color-foreground);
+  --color-foreground-light: var(--color-foreground-light);
+  --color-foreground-lighter: var(--color-foreground-lighter);
+  --color-foreground-muted: var(--color-foreground-muted);
+  --color-contrast: var(--color-contrast);
+
+  --color-surface-75: var(--color-surface-75);
+  --color-surface-100: var(--color-surface-100);
+  --color-surface-200: var(--color-surface-200);
+  --color-surface-300: var(--color-surface-300);
+  --color-surface-400: var(--color-surface-400);
+  --color-alternative: var(--color-alternative);
+  --color-overlay: var(--color-overlay);
+  --color-overlay-hover: var(--color-overlay-hover);
+  --color-control: var(--color-control);
+  --color-dialog: var(--color-dialog);
+  --color-selection: var(--color-selection);
+  --color-muted: var(--color-muted);
+
+  --color-border: var(--color-border);
+  --color-border-secondary: var(--color-border-secondary);
+  --color-border-strong: var(--color-border-strong);
+  --color-border-stronger: var(--color-border-stronger);
+  --color-border-control: var(--color-border-control);
+  --color-border-overlay: var(--color-border-overlay);
+
+  --color-brand-200: var(--color-brand-200);
+  --color-brand-300: var(--color-brand-300);
+  --color-brand-400: var(--color-brand-400);
+  --color-brand-500: var(--color-brand-500);
+  --color-brand-600: var(--color-brand-600);
+  --color-brand-link: var(--color-brand-link);
+
+  --color-warning-200: var(--color-warning-200);
+  --color-warning-300: var(--color-warning-300);
+  --color-warning-400: var(--color-warning-400);
+  --color-warning-500: var(--color-warning-500);
+  --color-warning-600: var(--color-warning-600);
+
+  --color-destructive-200: var(--color-destructive-200);
+  --color-destructive-300: var(--color-destructive-300);
+  --color-destructive-400: var(--color-destructive-400);
+  --color-destructive-500: var(--color-destructive-500);
+  --color-destructive-600: var(--color-destructive-600);
+
+  --color-ring: var(--color-ring);
+}
+
+/* Light theme (fallback / .light override) */
+:root {
+  --color-background: #f8f9fa;
+  --color-foreground: #1c1c1c;
+  --color-foreground-light: #4b5563;
+  --color-foreground-lighter: #6b7280;
+  --color-foreground-muted: #9ca3af;
+  --color-contrast: #0a0a0a;
+
+  --color-surface-75: #ffffff;
+  --color-surface-100: #ffffff;
+  --color-surface-200: #f1f3f5;
+  --color-surface-300: #e6e8eb;
+  --color-surface-400: #dcdee1;
+  --color-alternative: #1c1c1c;
+  --color-overlay: #ffffff;
+  --color-overlay-hover: #f1f3f5;
+  --color-control: #ffffff;
+  --color-dialog: #ffffff;
+  --color-selection: #e0e7ff;
+  --color-muted: #f1f3f5;
+
+  --color-border: #e2e8f0;
+  --color-border-secondary: #edf0f3;
+  --color-border-strong: #cbd5e1;
+  --color-border-stronger: #94a3b8;
+  --color-border-control: #cbd5e1;
+  --color-border-overlay: #e2e8f0;
+
+  --color-brand-200: #dcfce7;
+  --color-brand-300: #bbf7d0;
+  --color-brand-400: #4ade80;
+  --color-brand-500: #3ecf8e;
+  --color-brand-600: #249361;
+  --color-brand-link: #249361;
+
+  --color-warning-200: #fef3c7;
+  --color-warning-300: #fde68a;
+  --color-warning-400: #fbbf24;
+  --color-warning-500: #f59e0b;
+  --color-warning-600: #b45309;
+
+  --color-destructive-200: #fee2e2;
+  --color-destructive-300: #fecaca;
+  --color-destructive-400: #f87171;
+  --color-destructive-500: #dc2626;
+  --color-destructive-600: #991b1b;
+
+  --color-ring: #3ecf8e;
+}
+
+/* Dark theme (default for this app) */
+.dark {
+  --color-background: #0f0f10;
+  --color-foreground: #edeef0;
+  --color-foreground-light: #a0a3a8;
+  --color-foreground-lighter: #797f87;
+  --color-foreground-muted: #5c6068;
+  --color-contrast: #ffffff;
+
+  --color-surface-75: #121212;
+  --color-surface-100: #18181a;
+  --color-surface-200: #1f1f22;
+  --color-surface-300: #2a2a2e;
+  --color-surface-400: #35353a;
+  --color-alternative: #f8f9fa;
+  --color-overlay: #1c1c1f;
+  --color-overlay-hover: #26262a;
+  --color-control: #1c1c1f;
+  --color-dialog: #1a1a1d;
+  --color-selection: #1d2b3a;
+  --color-muted: #1f1f22;
+
+  --color-border: #2a2a2e;
+  --color-border-secondary: #232326;
+  --color-border-strong: #3a3a40;
+  --color-border-stronger: #4a4a52;
+  --color-border-control: #34343a;
+  --color-border-overlay: #2e2e33;
+
+  --color-brand-200: #103a26;
+  --color-brand-300: #155330;
+  --color-brand-400: #1c7a4a;
+  --color-brand-500: #3ecf8e;
+  --color-brand-600: #5eebac;
+  --color-brand-link: #3ecf8e;
+
+  --color-warning-200: #3a2a0f;
+  --color-warning-300: #5c4014;
+  --color-warning-400: #92650f;
+  --color-warning-500: #f59e0b;
+  --color-warning-600: #fbbf24;
+
+  --color-destructive-200: #3a1416;
+  --color-destructive-300: #5c1c1f;
+  --color-destructive-400: #a33a3e;
+  --color-destructive-500: #e5484d;
+  --color-destructive-600: #f87171;
+
+  --color-ring: #3ecf8e;
+}
+
+@layer base {
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-stronger) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--color-border-stronger);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-foreground-muted);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+@utility focus-ring {
+  @apply outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background transition-colors;
+}
+
+@utility focus-inset {
+  @apply outline-none focus-visible:-outline-offset-2 transition-colors;
+  &:focus-visible {
+    outline: 2px solid var(--color-ring);
+  }
+}
