@@ -1,10 +1,30 @@
-import { useDeferredValue, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { excerpt, matchDocuments } from '../lib/matchDocs';
 import Button from './Button';
 import Icon from './Icon';
 import { inputClass } from './ui';
 
 const PAGE = 100;
+const keyOf = (doc) => `${doc.no}/${doc.year}`;
+
+// The documents ticked on the website, looked at once a second.
+function useTicked(onShow) {
+  const [ticked, setTicked] = useState([]);
+  const look = useRef(onShow);
+  useEffect(() => {
+    look.current = onShow;
+  });
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      const found = await look.current('ticked').catch(() => null);
+      // Nothing to go by (the list is not on the page): keep what was last seen.
+      if (!found?.rows || (!found.rows.length && !found.touched)) return;
+      setTicked((now) => (now.map(keyOf).join() === found.rows.map(keyOf).join() ? now : found.rows));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return ticked;
+}
 
 // Suggests which documents to look at. Picking them stays with the person.
 export default function Suggestions({ rows, total, onShow }) {
@@ -12,15 +32,16 @@ export default function Suggestions({ rows, total, onShow }) {
   const [limit, setLimit] = useState(PAGE);
   const [shownRow, setShownRow] = useState(null);
   const nextId = useRef(1);
+  const ticked = useTicked(onShow);
+  const isTicked = useMemo(() => new Set(ticked.map(keyOf)), [ticked]);
   const typed = useDeferredValue(inputs);
-  const numbers = useMemo(() => typed.map((i) => i.value), [typed]);
-  const matches = useMemo(() => matchDocuments(rows, numbers), [rows, numbers]);
-  const searching = numbers.some(Boolean);
+  const terms = useMemo(() => typed.map((i) => i.value.trim()).filter(Boolean), [typed]);
+  const matches = useMemo(() => matchDocuments(rows, terms), [rows, terms]);
+  const searching = terms.length > 0;
+  const these = terms.length > 1 ? 'all of these' : 'this';
 
   function change(id, value) {
-    // Digits in any of the three scripts, and "/" for numbers such as 32/1.
-    const clean = value.replace(/[^0-9૦-૯०-९/]/g, '');
-    setInputs((now) => now.map((i) => (i.id === id ? { ...i, value: clean } : i)));
+    setInputs((now) => now.map((i) => (i.id === id ? { ...i, value } : i)));
     setLimit(PAGE);
   }
   const add = () => setInputs((now) => [...now, { id: nextId.current++, value: '' }]);
@@ -33,8 +54,30 @@ export default function Suggestions({ rows, total, onShow }) {
 
   return (
     <section className="mb-5" aria-label="Suggested documents">
+      <div className="sticky -top-4 z-10 -mx-5 mb-3 border-b border-border bg-surface-100 px-5 py-3" aria-label="Ticked documents">
+        <p className="text-sm font-semibold">
+          Ticked
+          <span className="tabular ml-2 font-normal text-foreground-lighter">{ticked.length || 'none yet'}</span>
+        </p>
+        {ticked.length > 0 && (
+          <ul className="mt-2 flex max-h-28 flex-wrap gap-1.5 overflow-y-auto">
+            {ticked.map((doc) => (
+              <li key={keyOf(doc)}>
+                <button
+                  type="button"
+                  title="Show on the website"
+                  onClick={() => onShow(doc)}
+                  className="focus-ring tabular rounded-full bg-success-200 px-2.5 py-0.5 text-xs font-semibold text-success-600 cursor-pointer"
+                >
+                  {doc.no} / {doc.year}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
       <p className="text-sm font-semibold">
-        Find documents by number
+        Find documents
         <span className="ml-2 font-normal text-foreground-lighter">{rows.length.toLocaleString('en-IN')} read</span>
       </p>
       {total !== null && total > rows.length && (
@@ -49,9 +92,8 @@ export default function Suggestions({ rows, total, onShow }) {
           <div key={input.id} className="flex items-center gap-1">
             <input
               className={`${inputClass} tabular`}
-              inputMode="numeric"
-              aria-label={`Number ${i + 1}`}
-              placeholder="Number"
+              aria-label={`Search ${i + 1}`}
+              placeholder="Word or number"
               value={input.value}
               autoFocus={i > 0}
               onChange={(e) => change(input.id, e.target.value)}
@@ -60,7 +102,7 @@ export default function Suggestions({ rows, total, onShow }) {
               }}
             />
             {inputs.length > 1 && (
-              <Button variant="ghost" aria-label={`Remove number ${i + 1}`} onClick={() => remove(input.id)}>
+              <Button variant="ghost" aria-label={`Remove search ${i + 1}`} onClick={() => remove(input.id)}>
                 ✕
               </Button>
             )}
@@ -69,16 +111,14 @@ export default function Suggestions({ rows, total, onShow }) {
       </div>
       <Button size="tiny" className="mt-2" onClick={add}>
         <Icon name="plus" />
-        Add a number
+        Add another
       </Button>
 
       {searching && (
         <p className="mt-4 text-[13px] text-foreground-light" aria-live="polite">
           {matches.length
-            ? `${matches.length.toLocaleString('en-IN')} ${matches.length === 1 ? 'document has' : 'documents have'} ${
-                numbers.filter(Boolean).length > 1 ? 'all of these numbers' : 'this number'
-              }. Press one to see it on the website.`
-            : `No document has ${numbers.filter(Boolean).length > 1 ? 'all of these numbers together' : 'this number'}.`}
+            ? `${matches.length.toLocaleString('en-IN')} ${matches.length === 1 ? 'document has' : 'documents have'} ${these}. Press one to see it on the website.`
+            : `No document has ${these}${terms.length > 1 ? ' together' : ''}.`}
         </p>
       )}
 
@@ -92,8 +132,14 @@ export default function Suggestions({ rows, total, onShow }) {
                 shownRow === match.index ? 'border-warning-500 bg-warning-200' : 'border-border'
               }`}
             >
-              <span className="tabular block text-sm font-semibold">
+              <span className="tabular flex items-center justify-between gap-2 text-sm font-semibold">
                 Document {match.no} / {match.year}
+                {isTicked.has(keyOf(match)) && (
+                  <span className="flex items-center gap-1 text-xs text-success-600">
+                    <Icon name="check" className="h-3.5 w-3.5" />
+                    Ticked
+                  </span>
+                )}
               </span>
               <span className="mt-1 block wrap-break-word text-xs text-foreground-light">
                 {excerpt(match.remarks, match.spans).map(([text, hit], i) =>

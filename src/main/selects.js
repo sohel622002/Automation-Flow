@@ -6,6 +6,21 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// Waits only while the page is busy: loading, or in an ASP.NET partial update.
+// It must be seen idle twice running, so that a reload which a control starts a
+// moment after being used is not missed.
+async function settle(webContents, { everyMs = 150, timeoutMs = 30000 } = {}) {
+  const busy = `document.readyState !== 'complete' || !!(window.Sys && Sys.WebForms && Sys.WebForms.PageRequestManager && Sys.WebForms.PageRequestManager.getInstance().get_isInAsyncPostBack())`;
+  const start = Date.now();
+  let idle = 0;
+  while (idle < 2 && Date.now() - start < timeoutMs) {
+    await sleep(everyMs);
+    let working = webContents.isLoading();
+    if (!working) working = await webContents.executeJavaScript(busy).catch(() => true);
+    idle = working ? 0 : idle + 1;
+  }
+}
+
 // "---Select Sub-Registar Office---" and the like are not real choices.
 function isPlaceholder({ value, text }) {
   return value === '' || value === '-1' || /^\s*(--|select\b|choose\b)/i.test(text) || (value === '0' && /select/i.test(text));
@@ -124,6 +139,7 @@ function closestOption(options, wanted) {
 }
 
 module.exports = {
+  settle,
   closestOption,
   waitForOptions,
   chooseOption,

@@ -1,4 +1,4 @@
-# Form Automation Desktop
+# Garvi Search Report
 
 Semi-automated web form submission tool with a visible Chrome window, manual pause checkpoints, and local SQLite storage.
 

@@ -1,16 +1,39 @@
-// Finds the documents whose remarks mention any of the given numbers. Remarks mix
-// Gujarati, Devanagari and English digits, so all are read as English ones. Each
-// digit is one character either way, so positions still fit the original text.
+// Finds the documents whose remarks mention all the given words and numbers.
+// Remarks mix Gujarati, Devanagari and English digits, so all are read as English
+// ones. Each digit is one character either way, so positions still fit the
+// original text.
 export const englishDigits = (text) =>
   String(text).replace(/[૦-૯०-९]/g, (d) => String.fromCharCode(48 + (d.charCodeAt(0) & 15) - 6));
 
-// Whole numbers only: 40 is not found in 401, 2040 or 27.40, but is in "40/2".
-const pattern = (number) =>
-  new RegExp(`(?<![0-9])(?<![0-9]\\.)${number.replace(/\//g, '\\/')}(?![0-9])(?!\\.[0-9])`, 'g');
+const escape = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
-// Only the rows naming every one of the numbers, in the website's order.
-export function matchDocuments(rows, numbers) {
-  const wanted = [...new Set(numbers.map((n) => englishDigits(n).replace(/^\/+|\/+$/g, '')).filter(Boolean))];
+// A typed term as it is compared: spaces tidied, no stray "." or "/" at the ends.
+const tidy = (term) =>
+  englishDigits(term)
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^\/+|[./]+$/g, '')
+    .toLowerCase();
+
+function pattern(term) {
+  // Numbers match whole and by value: 40 is in "40/2" and "40.00" but not in
+  // 401, 2040, 27.40 or 40.5; 190.50 and 190.5 are the same.
+  const number = term.match(/^(\d+(?:\/\d+)*)(?:\.(\d+))?$/);
+  if (number) {
+    const [, whole, part = ''] = number;
+    const decimals = part.replace(/0+$/, '');
+    const tail = decimals ? `\\.${decimals}0*` : '(?:\\.0+)?';
+    return new RegExp(`(?<![0-9])(?<![0-9]\\.)${escape(whole)}${tail}(?![0-9])(?!\\.[0-9])`, 'g');
+  }
+  // Words match wherever they appear, without cutting a number in half.
+  const before = /^\d/.test(term) ? '(?<![0-9])' : '';
+  const after = /\d$/.test(term) ? '(?![0-9])' : '';
+  return new RegExp(`${before}${escape(term).replace(/\\\//g, '/')}${after}`, 'gi');
+}
+
+// Only the rows mentioning every one of the terms, in the website's order.
+export function matchDocuments(rows, terms) {
+  const wanted = [...new Set(terms.map(tidy).filter(Boolean))];
   if (!wanted.length) return [];
   const patterns = wanted.map(pattern);
   const found = [];

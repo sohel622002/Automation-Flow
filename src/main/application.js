@@ -288,7 +288,7 @@ async function chooseByOption(ctx, wanted, what) {
   if (!found) return ctx.ask(`Choose ${what} "${wanted}" on the website, then continue.`);
   if (found.list.chosen !== found.option.value) {
     await selects.chooseOption(ctx.webContents, found.list.selector, found.option.value);
-    await sleep(1500); // the list below reloads
+    await selects.settle(ctx.webContents); // the list below reloads
   }
 }
 
@@ -319,7 +319,7 @@ async function resumeApplication(step, ctx) {
     [step.radio, null],
     'the "Registered Application" button'
   );
-  await sleep(1500);
+  await selects.settle(webContents);
   await chooseByOption(ctx, year, 'Application Year');
   await chooseByOption(ctx, appType, 'Application Type');
 
@@ -379,7 +379,7 @@ async function resumeApplication(step, ctx) {
       [step.newRadio, null],
       'the "New Application" button'
     );
-    await sleep(1500);
+    await selects.settle(webContents);
     return undefined;
   }
   if (matches.length > 1) {
@@ -462,5 +462,4 @@ module.exports = {
   chooseByOption,
   readTable,
   pressProceed,
-  appTypeOf,
 };

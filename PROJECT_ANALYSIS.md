@@ -69,7 +69,7 @@ The website files an application at the first Save & Continue. The row records i
 ### Search report (paid searches)
 
 - A paid row offers **Get report** (`run:report`, `src/main/report.js`). It reuses the flow's sign-in steps, finds the application in Registered Application **by Application No only**, presses Proceed and then **Search Property**, and reads every document listed.
-- The run pauses there. The sidebar takes any number of numbers and suggests the documents whose Remarks contain **all** of them (whole numbers; Gujarati and Devanagari digits count). Pressing a suggestion scrolls the website to that row.
+- The run pauses there. The sidebar takes any number of words or numbers and suggests the documents whose Remarks contain **all** of them (numbers whole and by value, so 190.5 = 190.50; words as written, any case; Gujarati and Devanagari digits count). Pressing a suggestion scrolls the website to that row.
 - Ticking rows, **Save** and printing are done by the person. A report run never changes the row's status.
 
 ### `select` and reference data

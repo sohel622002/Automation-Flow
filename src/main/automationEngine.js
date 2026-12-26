@@ -4,8 +4,6 @@ const selects = require('./selects');
 const application = require('./application');
 const report = require('./report');
 
-const DEFAULT_STEP_DELAY_MS = 2500;
-
 // Pending manual-pause resolvers keyed by entryId, so the "Resume" IPC call
 // can unblock the exact run that's waiting.
 const pendingResumes = new Map();
@@ -249,8 +247,8 @@ async function runEntry(flow, entry, onEvent, syncField, isReport) {
       if (i === marker) login = { key, url: webContents.getURL() };
 
       if (step.type !== 'manualPause') {
-        const delayMs = typeof flow.stepDelayMs === 'number' ? flow.stepDelayMs : DEFAULT_STEP_DELAY_MS;
-        await sleep(delayMs);
+        if (typeof flow.stepDelayMs === 'number') await sleep(flow.stepDelayMs);
+        else await selects.settle(webContents);
       }
 
       // An extract with a field is saved in that column; without one it is the result.
@@ -565,7 +563,8 @@ async function executeStep(step, ctx) {
       return;
     }
     case 'delay': {
-      await sleep(step.ms || 2500);
+      // Its time is now a limit: it ends as soon as the page is idle.
+      await selects.settle(webContents, { timeoutMs: step.ms || 2500 });
       return;
     }
     case 'manualPause':

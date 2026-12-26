@@ -1,7 +1,7 @@
 {
   "name": "form-automation-desktop",
   "version": "1.0.0",
-  "description": "Semi-automated web form submission tool with visible Chrome, manual pause checkpoints, and local SQLite storage.",
+  "description": "Garvi Search Report: runs Garvi property searches and their reports, stopping wherever a person is needed.",
   "main": "src/main/main.js",
   "scripts": {
     "build:app": "cd app && npm install && npm run build",
@@ -25,7 +25,7 @@
   },
   "build": {
     "appId": "com.local.formautomation",
-    "productName": "Form Automation",
+    "productName": "Garvi Search Report",
     "directories": {
       "app": ".",
       "output": "dist"
@@ -38,6 +38,7 @@
     ],
     "win": {
       "target": "portable",
+      "icon": "build/icon.ico",
       "signAndEditExecutable": false
     }
   }

@@ -6,7 +6,11 @@ const isDevBackend = !app.isPackaged && process.argv.includes('--dev-backend');
 // `npm start`: the normal app, with its UI served by Vite so changes show at once.
 const devUiUrl = !app.isPackaged && process.env.FLOW_UI_URL;
 
-// Optional separate data folder for development. Must be set before db.js loads.
+// The data folder keeps its first name, so renaming the app never hides saved
+// users and searches. Must be set before db.js loads.
+app.setPath('userData', path.join(app.getPath('appData'), 'form-automation-desktop'));
+
+// Optional separate data folder for development.
 if (!app.isPackaged && process.env.FLOW_DATA_DIR) {
   app.setPath('userData', path.resolve(process.env.FLOW_DATA_DIR));
 }
@@ -27,7 +31,8 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
-    title: isDevBackend ? 'Form Automation (dev backend): automation window' : 'Form Automation',
+    title: isDevBackend ? 'Garvi Search Report (dev backend): automation window' : 'Garvi Search Report',
+    icon: path.join(__dirname, '..', 'assets', 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, '..', '..', 'preload.js'),
       contextIsolation: true,

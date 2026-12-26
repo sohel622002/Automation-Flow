@@ -2,25 +2,27 @@
 // run "Search Property" and read the documents listed. Choosing rows, saving and
 // printing are left to the person: nothing here ticks a box or presses Save.
 const application = require('./application');
+const selects = require('./selects');
 
-const { FLAG, inPage, until, pressControl, pressOrAsk, chooseByOption, readTable, pressProceed, appTypeOf } = application;
-
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const { FLAG, inPage, until, pressControl, pressOrAsk, chooseByOption, readTable, pressProceed } = application;
 
 // The same sign-in steps as a search, then the report. Null if the flow has no
 // "Registered Application" step to start from.
 function flowFor(flow) {
   const at = flow.steps.findIndex((s) => s.type === 'resumeApplication');
   if (at < 0) return null;
+  // The fixed Application Type sits on a later step that the report leaves out.
+  const step = flow.steps[at];
+  const appType = flow.steps.find((s) => s.type === 'select' && s.field === step.appTypeField)?.fixedValue;
   return {
     ...flow,
-    steps: [...flow.steps.slice(0, at), { ...flow.steps[at], type: 'openReport' }, { type: 'reviewResults' }],
+    steps: [...flow.steps.slice(0, at), { ...step, type: 'openReport', appType }, { type: 'reviewResults' }],
   };
 }
 
 // The application is found by its number and nothing else.
 async function openReport(step, ctx) {
-  const { flow, entry, webContents } = ctx;
+  const { entry, webContents } = ctx;
   const number = entry.application.applicationNo;
   const year = /^20\d\d/.test(number) ? number.slice(0, 4) : String(new Date(entry.application.at || Date.now()).getFullYear());
 
@@ -31,9 +33,9 @@ async function openReport(step, ctx) {
     [step.radio, null],
     'the "Registered Application" button'
   );
-  await sleep(1500);
+  await selects.settle(webContents);
   await chooseByOption(ctx, year, 'Application Year');
-  await chooseByOption(ctx, appTypeOf(flow, entry, step.appTypeField), 'Application Type');
+  await chooseByOption(ctx, step.appType || entry.data[step.appTypeField] || 'Search With EC Report', 'Application Type');
 
   const find = async () => (await inPage(webContents, readTable))?.find((r) => r.applicationno === number);
   let row = await until(ctx, 20000, find);
@@ -62,6 +64,23 @@ function readResults(target) {
   if (!header) return null;
   const names = Array.from(header.cells, (c) => key(clean(c)));
   const cell = (tr, name) => clean(tr.cells[names.indexOf(name)]);
+  if (target === 'ticked') {
+    // A table that is drawn again (after Save, say) loses this mark, so an empty
+    // list from it is not read as the person having unticked everything.
+    if (!window.__flowWatching) {
+      window.__flowWatching = true;
+      document.addEventListener('change', (e) => e.target.closest?.('table')?.setAttribute('data-flow-touched', '1'), true);
+    }
+    const boxes = Array.from(document.querySelectorAll('input[type=checkbox]:checked'));
+    return {
+      touched: !!document.querySelector('table[data-flow-touched]'),
+      rows: boxes
+        .map((box) => box.closest('tr'))
+        .filter((tr) => tr && tr !== header && tr.cells.length === names.length)
+        .map((tr) => ({ no: cell(tr, 'documentno'), year: cell(tr, 'documentyear') })),
+    };
+  }
+
   const data = trs.filter((tr) => tr !== header && tr.cells.length === names.length && (tr.querySelector('input[type=checkbox]') || /^\d+$/.test(cell(tr, 'documentno'))));
 
   if (target) {

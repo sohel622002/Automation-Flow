@@ -8,6 +8,18 @@ const PAGES = [
   { key: 'builder', label: 'Automation', icon: 'setup' },
 ];
 
+// The app's mark, the same circle as the exe icon.
+function Logo() {
+  return (
+    <svg viewBox="0 0 64 64" className="h-9 w-9 shrink-0" aria-hidden="true">
+      <circle cx="32" cy="32" r="32" fill="#2845b8" />
+      <text x="32" y="40" textAnchor="middle" fontSize="23" fontWeight="700" fill="#fff">
+        GSR
+      </text>
+    </svg>
+  );
+}
+
 export default function Sidebar({ activeTab, onTabChange, flows, currentFlowId, onFlowChange, needsYou, compact }) {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
 
@@ -19,7 +31,10 @@ export default function Sidebar({ activeTab, onTabChange, flows, currentFlowId, 
 
   return (
     <nav className={`flex shrink-0 flex-col gap-1 border-r border-border bg-surface-100 p-2.5 ${compact ? 'w-14' : 'w-52'}`}>
-      {!compact && <div className="px-2.5 pb-3 pt-2 text-[15px] font-semibold">Form Automation</div>}
+      <div className={`flex items-center gap-2.5 pb-3 pt-1 ${compact ? 'justify-center' : 'px-1'}`} title="Garvi Search Report">
+        <Logo />
+        {!compact && <span className="text-[15px] font-semibold leading-tight">Garvi Search Report</span>}
+      </div>
       {PAGES.map((page) => (
         <button
           key={page.key}
