@@ -43,6 +43,13 @@ function setBounds(bounds) {
   });
 }
 
+// So that typing goes straight into the page.
+function focus() {
+  if (!view || !hostWindow) return;
+  hostWindow.focus();
+  view.webContents.focus();
+}
+
 function hide() {
   if (!view) return;
   view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
@@ -81,6 +88,7 @@ module.exports = {
   getWebContents,
   setBounds,
   hide,
+  focus,
   getZoomFactor,
   zoomIn,
   zoomOut,

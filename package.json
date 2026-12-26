@@ -5,8 +5,13 @@
   "main": "src/main/main.js",
   "scripts": {
     "build:app": "cd app && npm install && npm run build",
-    "start": "npm run build:app && electron .",
-    "dist": "npm run build:app && electron-builder"
+    "start": "node scripts/dev-app.js",
+    "start:built": "npm run build:app && electron .",
+    "dist": "npm run build:app && electron-builder",
+    "dev:backend": "node scripts/dev-backend.js",
+    "dev:backend:inspect": "node scripts/dev-backend.js --remote-debugging-port=9333",
+    "dev:frontend": "npm --prefix app run dev",
+    "rebuild": "electron-rebuild -f -w better-sqlite3"
   },
   "author": "",
   "license": "UNLICENSED",
@@ -21,6 +26,10 @@
   "build": {
     "appId": "com.local.formautomation",
     "productName": "Form Automation",
+    "directories": {
+      "app": ".",
+      "output": "dist"
+    },
     "files": [
       "src/**/*",
       "app/dist/**/*",

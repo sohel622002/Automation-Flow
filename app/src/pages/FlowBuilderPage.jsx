@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import api from '../lib/api';
 import Button from '../components/Button';
+import Icon from '../components/Icon';
+import PageHeader from '../components/PageHeader';
+import { panelClass } from '../components/ui';
+import { useFeedback } from '../lib/feedback';
+import { describeStep } from '../lib/rows';
 
 const STEP_TYPES = [
   'goto',
@@ -9,6 +14,8 @@ const STEP_TYPES = [
   'click',
   'fill',
   'select',
+  'focus',
+  'radio',
   'delay',
   'manualPause',
   'extract',
@@ -28,6 +35,10 @@ function defaultStepFor(type, fieldList) {
       return { type, selector: '', field: fieldList[0] || '' };
     case 'select':
       return { type, selector: '', field: fieldList[0] || '', matchBy: 'text', waitForOptionsMin: 1 };
+    case 'focus':
+      return { type, selector: '' };
+    case 'radio':
+      return { type, selector: '', field: fieldList[0] || '', options: [] };
     case 'delay':
       return { type, ms: 2500 };
     case 'manualPause':
@@ -39,9 +50,26 @@ function defaultStepFor(type, fieldList) {
   }
 }
 
-function describeStepType(step) {
-  return step.type;
-}
+const STEP_NAMES = {
+  goto: 'Open a page',
+  waitForSelector: 'Wait for something to appear',
+  waitForNavigation: 'Wait for the next page',
+  click: 'Press a button',
+  fill: 'Type a field',
+  select: 'Pick from a dropdown',
+  focus: 'Place the cursor',
+  radio: 'Pick an option button',
+  delay: 'Pause briefly',
+  manualPause: 'Stop for you',
+  extract: 'Read a value',
+  resumeApplication: 'Continue an earlier application',
+  verifyForm: 'Check the form matches',
+  verifyText: 'Check details before payment',
+  check: 'Tick a checkbox',
+  readApplicationNo: 'Note the Application No',
+};
+
+const title = (step) => (['fill', 'select', 'radio', 'extract'].includes(step.type) && !step.field ? STEP_NAMES[step.type] : describeStep(step));
 
 function StepFields({ step, index, editingFlow, updateStep }) {
   const set = (key, value) => {
@@ -77,6 +105,13 @@ function StepFields({ step, index, editingFlow, updateStep }) {
             value={step.timeoutMs || 30000}
             onChange={(e) => set('timeoutMs', e.target.value)}
           />
+          <label
+            className="flex items-center gap-1 text-xs text-foreground-light"
+            title="Tick on the first thing only a logged-in user sees. Later rows then skip the login while the session lasts."
+          >
+            <input type="checkbox" checked={!!step.loginCheck} onChange={(e) => set('loginCheck', e.target.checked)} />
+            means "logged in"
+          </label>
         </>
       );
     case 'waitForNavigation':
@@ -87,6 +122,39 @@ function StepFields({ step, index, editingFlow, updateStep }) {
           value={step.timeoutMs || 30000}
           onChange={(e) => set('timeoutMs', e.target.value)}
         />
+      );
+    case 'focus':
+      return (
+        <input
+          className={`${inputClass} flex-1`}
+          placeholder="CSS selector (blank = next empty box after the last filled one)"
+          value={step.selector || ''}
+          onChange={(e) => set('selector', e.target.value)}
+        />
+      );
+    case 'radio':
+      return (
+        <>
+          <input
+            className={inputClass}
+            placeholder="CSS selector matching all the buttons"
+            value={step.selector || ''}
+            onChange={(e) => set('selector', e.target.value)}
+          />
+          <select className={inputClass} value={step.field || ''} onChange={(e) => set('field', e.target.value)}>
+            {editingFlow.field_list.map((f) => (
+              <option key={f} value={f}>
+                {f}
+              </option>
+            ))}
+          </select>
+          <input
+            className={`${inputClass} flex-1`}
+            placeholder="choices offered in Add Row, separated by |"
+            value={(step.options || []).join('|')}
+            onChange={(e) => set('options', e.target.value.split('|'))}
+          />
+        </>
       );
     case 'click':
       return (
@@ -137,6 +205,13 @@ function StepFields({ step, index, editingFlow, updateStep }) {
           </select>
           <input
             className={inputClass}
+            placeholder="always choose (optional)"
+            title="If set, every run picks the option closest to this label and no one is asked for it."
+            value={step.fixedValue || ''}
+            onChange={(e) => set('fixedValue', e.target.value || undefined)}
+          />
+          <input
+            className={inputClass}
             placeholder="min options to wait for"
             title="For AJAX-dependent dropdowns: wait until at least this many <option>s exist before selecting."
             value={step.waitForOptionsMin || 1}
@@ -180,6 +255,26 @@ function StepFields({ step, index, editingFlow, updateStep }) {
     case 'extract':
       return (
         <>
+          <select
+            className={inputClass}
+            title="Which column to save the value in"
+            value={step.field || ''}
+            onChange={(e) => set('field', e.target.value || undefined)}
+          >
+            <option value="">save as Result</option>
+            {editingFlow.field_list.map((f) => (
+              <option key={f} value={f}>
+                save in {f}
+              </option>
+            ))}
+          </select>
+          <input
+            className={inputClass}
+            placeholder="caption before the number (instead of selector)"
+            title="Only when saving in a column"
+            value={step.label || ''}
+            onChange={(e) => set('label', e.target.value || undefined)}
+          />
           <input
             className={inputClass}
             placeholder="CSS selector"
@@ -204,6 +299,7 @@ function FlowForm({ editingFlow, setEditingFlow, onSave, onCancel, error }) {
   const [newStepType, setNewStepType] = useState(STEP_TYPES[0]);
   const [dragIndex, setDragIndex] = useState(null);
   const [dragOverIndex, setDragOverIndex] = useState(null);
+  const [openStep, setOpenStep] = useState(null);
 
   const update = (patch) => setEditingFlow((f) => ({ ...f, ...patch }));
 
@@ -221,6 +317,7 @@ function FlowForm({ editingFlow, setEditingFlow, onSave, onCancel, error }) {
 
   function addStep() {
     update({ steps: [...editingFlow.steps, defaultStepFor(newStepType, editingFlow.field_list)] });
+    setOpenStep(editingFlow.steps.length);
   }
 
   function updateStep(index, nextStep) {
@@ -229,6 +326,7 @@ function FlowForm({ editingFlow, setEditingFlow, onSave, onCancel, error }) {
 
   function removeStep(index) {
     update({ steps: editingFlow.steps.filter((_, i) => i !== index) });
+    setOpenStep(null);
   }
 
   function handleDrop(targetIndex) {
@@ -241,6 +339,7 @@ function FlowForm({ editingFlow, setEditingFlow, onSave, onCancel, error }) {
     const [moved] = steps.splice(dragIndex, 1);
     steps.splice(targetIndex, 0, moved);
     update({ steps });
+    setOpenStep(null);
     setDragIndex(null);
     setDragOverIndex(null);
   }
@@ -255,14 +354,14 @@ function FlowForm({ editingFlow, setEditingFlow, onSave, onCancel, error }) {
         <div className="mb-3 rounded-md bg-destructive-200 px-3 py-2 text-sm text-destructive-500">{error}</div>
       )}
 
-      <label className={labelClass}>Flow name</label>
+      <label className={labelClass}>Name</label>
       <input
         className={inputClass}
         value={editingFlow.name}
         onChange={(e) => update({ name: e.target.value })}
       />
 
-      <label className={labelClass}>Target URL</label>
+      <label className={labelClass}>Website address</label>
       <input
         className={inputClass}
         placeholder="https://example.com/form"
@@ -270,7 +369,7 @@ function FlowForm({ editingFlow, setEditingFlow, onSave, onCancel, error }) {
         onChange={(e) => update({ target_url: e.target.value })}
       />
 
-      <label className={labelClass}>Fields (used by "fill" steps and shown as table columns)</label>
+      <label className={labelClass}>Fields you fill in for each search</label>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
         {editingFlow.field_list.map((f, i) => (
           <span
@@ -286,7 +385,7 @@ function FlowForm({ editingFlow, setEditingFlow, onSave, onCancel, error }) {
       </div>
       <input
         className={inputClass}
-        placeholder="field_name, press Enter to add"
+        placeholder="Type a field name, then press Enter"
         value={newField}
         onChange={(e) => setNewField(e.target.value)}
         onKeyDown={(e) => {
@@ -316,26 +415,33 @@ function FlowForm({ editingFlow, setEditingFlow, onSave, onCancel, error }) {
               e.preventDefault();
               handleDrop(i);
             }}
-            className={`flex flex-wrap items-start gap-2 rounded-md border p-2.5 ${
+            className={`flex flex-wrap items-center gap-2 rounded-md border px-2.5 py-1.5 ${
               dragOverIndex === i && dragIndex !== null && dragIndex !== i
                 ? 'border-brand-500 bg-surface-300'
-                : 'border-border-secondary bg-surface-200'
+                : 'border-border bg-surface-100'
             } ${dragIndex === i ? 'opacity-50' : ''}`}
           >
-            <span className="mt-0.5 cursor-grab select-none text-foreground-muted" title="Drag to reorder">
+            <span className="cursor-grab select-none text-foreground-muted" title="Drag to reorder">
               ⠿
             </span>
-            <strong className="text-xs">
-              {i + 1}. {describeStepType(step)}
-            </strong>
-            <div className="flex flex-1 flex-wrap gap-2">
-              <StepFields step={step} index={i} editingFlow={editingFlow} updateStep={updateStep} />
-            </div>
-            <div className="flex gap-1">
-              <Button size="tiny" variant="destructive" onClick={() => removeStep(i)}>
-                ✕
-              </Button>
-            </div>
+            <button
+              type="button"
+              aria-expanded={openStep === i}
+              onClick={() => setOpenStep(openStep === i ? null : i)}
+              className="focus-ring flex min-w-0 flex-1 items-center gap-2 rounded text-left text-sm cursor-pointer"
+            >
+              <span className="tabular w-6 shrink-0 text-right text-foreground-lighter">{i + 1}.</span>
+              <span className="truncate">{title(step)}</span>
+              <Icon name="chevron" className={`ml-auto h-4 w-4 text-foreground-muted ${openStep === i ? 'rotate-90' : ''}`} />
+            </button>
+            <Button size="tiny" variant="ghost" aria-label={`Remove step ${i + 1}`} onClick={() => removeStep(i)}>
+              <Icon name="close" className="h-3.5 w-3.5" />
+            </Button>
+            {openStep === i && (
+              <div className="flex w-full flex-wrap items-center gap-2 pb-1 pl-8 pt-1">
+                <StepFields step={step} index={i} editingFlow={editingFlow} updateStep={updateStep} />
+              </div>
+            )}
           </div>
         ))}
       </div>
@@ -348,16 +454,16 @@ function FlowForm({ editingFlow, setEditingFlow, onSave, onCancel, error }) {
         >
           {STEP_TYPES.map((t) => (
             <option key={t} value={t}>
-              {t}
+              {STEP_NAMES[t]}
             </option>
           ))}
         </select>
-        <Button onClick={addStep}>+ Add Step</Button>
+        <Button onClick={addStep}>Add step</Button>
       </div>
 
       <div className="mt-4 flex gap-2">
         <Button variant="primary" onClick={onSave}>
-          Save Flow
+          Save changes
         </Button>
         <Button onClick={onCancel}>Cancel</Button>
       </div>
@@ -368,6 +474,7 @@ function FlowForm({ editingFlow, setEditingFlow, onSave, onCancel, error }) {
 export default function FlowBuilderPage({ flows, onFlowsChanged }) {
   const [editingFlow, setEditingFlow] = useState(null);
   const [error, setError] = useState(null);
+  const { confirm } = useFeedback();
 
   function newFlow() {
     setError(null);
@@ -380,7 +487,13 @@ export default function FlowBuilderPage({ flows, onFlowsChanged }) {
   }
 
   async function deleteFlow(id) {
-    if (!confirm('Delete this flow and all its entries?')) return;
+    const yes = await confirm({
+      title: 'Delete this form?',
+      body: 'The automation and every search saved for it will be removed. This cannot be undone.',
+      action: 'Delete form',
+      danger: true,
+    });
+    if (!yes) return;
     await api.flows.delete(id);
     onFlowsChanged(null);
   }
@@ -406,42 +519,51 @@ export default function FlowBuilderPage({ flows, onFlowsChanged }) {
     onFlowsChanged(result);
   }
 
+  const header = (
+    <div className="mx-auto max-w-3xl">
+      <PageHeader
+        title="Automation"
+        description="The steps the app performs on each website. You only need this page when a website changes."
+      >
+        {!editingFlow && <Button onClick={newFlow}>Set up another form</Button>}
+      </PageHeader>
+    </div>
+  );
+
   if (!editingFlow) {
     return (
-      <div className="mx-auto max-w-3xl">
-        <div className="mb-3">
-          <Button variant="primary" onClick={newFlow}>
-            + New Flow
-          </Button>
-        </div>
-        <ul className="space-y-1.5">
+      <>
+        {header}
+        <ul className={`${panelClass} mx-auto max-w-3xl divide-y divide-border`}>
           {flows.map((f) => (
-            <li
-              key={f.id}
-              className="flex items-center gap-2 rounded-md border border-border bg-surface-100 px-3 py-2 text-sm"
-            >
-              <strong>{f.name}</strong>
-              <span className="text-foreground-light">— {f.target_url}</span>
-              <div className="ml-auto flex gap-1.5">
-                <Button onClick={() => editFlow(f)}>Edit</Button>
-                <Button variant="destructive" onClick={() => deleteFlow(f.id)}>
-                  Delete
-                </Button>
+            <li key={f.id} className="flex items-center gap-3 px-4 py-3">
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold">{f.name}</p>
+                <p className="truncate text-xs text-foreground-lighter">
+                  {f.steps.length} steps on {f.target_url}
+                </p>
               </div>
+              <Button onClick={() => editFlow(f)}>Edit</Button>
+              <Button variant="destructive" onClick={() => deleteFlow(f.id)}>
+                Delete
+              </Button>
             </li>
           ))}
         </ul>
-      </div>
+      </>
     );
   }
 
   return (
-    <FlowForm
+    <>
+      {header}
+      <FlowForm
       editingFlow={editingFlow}
       setEditingFlow={setEditingFlow}
       onSave={saveFlow}
       onCancel={() => setEditingFlow(null)}
       error={error}
     />
+    </>
   );
 }

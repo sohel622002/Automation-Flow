@@ -1,7 +1,10 @@
 const { ipcMain } = require('electron');
 const db = require('./db');
+const application = require('./application');
+const report = require('./report');
 const engine = require('./automationEngine');
 const browserViewManager = require('./browserViewManager');
+const { usesAccounts } = require('./accounts');
 
 function validateFlow({ name, target_url, field_list, steps }) {
   const errors = [];
@@ -11,7 +14,7 @@ function validateFlow({ name, target_url, field_list, steps }) {
   const fields = Array.isArray(field_list) ? field_list : [];
   if (Array.isArray(steps)) {
     for (const step of steps) {
-      if ((step.type === 'fill' || step.type === 'select') && !fields.includes(step.field)) {
+      if (['fill', 'select', 'radio'].includes(step.type) && !fields.includes(step.field)) {
         errors.push(`Step references unknown field "${step.field}".`);
       }
     }
@@ -19,83 +22,171 @@ function validateFlow({ name, target_url, field_list, steps }) {
   return errors;
 }
 
-function registerIpcHandlers(getMainWindow) {
-  // ---- Flows ----
-  ipcMain.handle('flows:list', () => db.listFlows());
-  ipcMain.handle('flows:get', (_e, id) => db.getFlow(id));
+// Channel name -> handler. Shared by Electron IPC and the dev-only HTTP server
+// (devServer.js), so both frontends run exactly the same backend code.
+// `send` delivers a run event to whichever frontend is listening.
+function createHandlers(send) {
+  // The login is looked up only at run time; it is never stored with the row.
+  const withLogin = (flow, entry) => {
+    if (!usesAccounts(flow)) return entry;
+    const data = db.accounts.resolve(entry.data);
+    return data.user_name && data.password ? { ...entry, data } : null;
+  };
 
-  ipcMain.handle('flows:create', (_e, flow) => {
-    const errors = validateFlow(flow);
-    if (errors.length) return { error: errors.join(' ') };
-    return db.createFlow(flow);
-  });
+  return {
+    // ---- Flows ----
+    'flows:list': () => db.listFlows(),
+    'flows:get': (id) => db.getFlow(id),
 
-  ipcMain.handle('flows:update', (_e, id, flow) => {
-    const errors = validateFlow(flow);
-    if (errors.length) return { error: errors.join(' ') };
-    return db.updateFlow(id, flow);
-  });
+    'flows:create': (flow) => {
+      const errors = validateFlow(flow);
+      if (errors.length) return { error: errors.join(' ') };
+      return db.createFlow(flow);
+    },
 
-  ipcMain.handle('flows:delete', (_e, id) => db.deleteFlow(id));
+    'flows:update': (id, flow) => {
+      const errors = validateFlow(flow);
+      if (errors.length) return { error: errors.join(' ') };
+      return db.updateFlow(id, flow);
+    },
 
-  // ---- Entries ----
-  ipcMain.handle('entries:list', (_e, flowId) => db.listEntries(flowId));
-  ipcMain.handle('entries:create', (_e, flowId, data) => db.createEntry(flowId, data));
-  ipcMain.handle('entries:updateData', (_e, id, data) => db.updateEntryData(id, data));
-  ipcMain.handle('entries:delete', (_e, id) => db.deleteEntry(id));
+    'flows:delete': (id) => db.deleteFlow(id),
+    'flows:setSyncAccount': (id, account) => db.setSyncAccount(id, account),
 
-  // ---- Automation run ----
-  ipcMain.handle('run:start', async (_e, entryId) => {
-    const entry = db.getEntry(entryId);
-    if (!entry) return { error: 'Entry not found.' };
-    const flow = db.getFlow(entry.flow_id);
-    if (!flow) return { error: 'Flow not found for this entry.' };
+    // ---- Saved website logins ----
+    'accounts:list': () => db.accounts.list(),
+    'accounts:save': (account) => db.accounts.save(account),
+    'accounts:delete': (id) => db.accounts.remove(id),
 
-    const win = getMainWindow();
-    const onEvent = (event, payload) => {
-      if (win && !win.isDestroyed()) {
-        win.webContents.send('run:event', { event, ...payload });
-      }
-    };
+    // ---- Entries ----
+    'entries:list': (flowId) => db.listEntries(flowId),
+    'entries:create': (flowId, data) => db.createEntry(flowId, data),
+    'entries:updateData': (id, data) => db.updateEntryData(id, data),
+    'entries:delete': (id) => db.deleteEntry(id),
+    // A number typed by the person, or null to forget the application.
+    'entries:setApplicationNo': (id, number) => {
+      if (number === null) return db.setApplication(id, null);
+      const applicationNo = String(number).replace(/\s/g, '');
+      if (!/^\d{12,20}$/.test(applicationNo)) return { error: 'An Application No is 12 to 20 digits.' };
+      const current = db.getEntry(id)?.application || { at: null, details: {} };
+      // A different number is a different application: its payment is not known.
+      const other = current.applicationNo && current.applicationNo !== applicationNo;
+      return db.setApplication(id, { ...current, ...(other ? { payment: null } : {}), applicationNo, confirmed: true });
+    },
+    // The outcome told from the row, e.g. when the run is no longer open.
+    'entries:setPayment': (id, payment) => {
+      const entry = db.getEntry(id);
+      if (!entry?.application) return { error: 'This search has no application.' };
+      if (![null, 'paid', 'failed'].includes(payment)) return { error: 'Unknown payment result.' };
+      const next = application.withPayment(entry.application, payment);
+      db.setApplication(id, next);
+      if (payment === 'paid') db.updateEntryStatus(id, 'done', { result: application.PAID_RESULT });
+      else if (payment === 'failed') db.updateEntryStatus(id, 'failed', { error_message: application.failedMessage(next) });
+      else db.updateEntryStatus(id, 'stopped');
+      return db.getEntry(id);
+    },
 
-    // Fire and forget: progress is streamed via 'run:event'.
-    engine.runEntry(flow, entry, onEvent).catch((err) => {
-      onEvent('error', { entryId, message: err.message || String(err) });
-    });
+    // ---- Automation run ----
+    'run:start': (entryId) => {
+      const entry = db.getEntry(entryId);
+      if (!entry) return { error: 'Entry not found.' };
+      const flow = db.getFlow(entry.flow_id);
+      if (!flow) return { error: 'Flow not found for this entry.' };
 
-    return { started: true };
-  });
+      if (entry.application?.payment === 'paid') return { error: 'This search is already paid.' };
 
-  ipcMain.handle('run:resume', (_e, entryId) => {
-    return engine.resumeEntry(entryId);
-  });
+      const ready = withLogin(flow, entry);
+      if (!ready) return { error: 'Choose a user for this row first (Edit).' };
 
-  ipcMain.handle('run:stop', (_e, entryId) => {
-    return engine.stopEntry(entryId);
-  });
+      // Progress is streamed via 'run:event'.
+      return engine.startRun(flow, ready, send);
+    },
 
-  // ---- Embedded browser view positioning ----
-  ipcMain.handle('browserView:setBounds', (_e, bounds) => {
-    browserViewManager.setBounds(bounds);
-    return true;
-  });
+    // The search report of a paid row. The row itself is not changed by it.
+    'run:report': (entryId) => {
+      const entry = db.getEntry(entryId);
+      if (!entry) return { error: 'Entry not found.' };
+      if (entry.application?.payment !== 'paid') return { error: 'The report is available once the search is paid.' };
+      if (!entry.application.applicationNo) return { error: 'Enter the Application No on this search first.' };
+      const flow = db.getFlow(entry.flow_id);
+      const steps = flow && report.flowFor(flow);
+      if (!steps) return { error: 'This flow cannot open a registered application.' };
+      const ready = withLogin(flow, entry);
+      if (!ready) return { error: 'Choose a user for this row first (Edit).' };
+      const started = engine.startRun(steps, ready, send, { isReport: true });
+      return started.error ? started : { ...started, flow: steps };
+    },
 
-  ipcMain.handle('browserView:hide', () => {
-    browserViewManager.hide();
-    return true;
-  });
+    // Scrolls the website to a suggested row, or to its Save button. Presses nothing.
+    'report:show': (entryId, target) => {
+      const run = engine.getRun();
+      const webContents = browserViewManager.getWebContents();
+      if (!run?.report || run.entryId !== entryId || !webContents) return false;
+      return target === 'save' ? report.showSave(webContents) : report.showRow(webContents, target);
+    },
 
-  ipcMain.handle('browserView:zoomIn', () => browserViewManager.zoomIn());
-  ipcMain.handle('browserView:zoomOut', () => browserViewManager.zoomOut());
-  ipcMain.handle('browserView:zoomReset', () => browserViewManager.zoomReset());
-  ipcMain.handle('browserView:getZoom', () => browserViewManager.getZoomFactor());
+    // The current or most recent run, so the UI can (re)attach to it.
+    'run:get': () => {
+      const run = engine.getRun();
+      if (!run) return null;
+      const entry = run.syncEntry || db.getEntry(run.entryId);
+      let flow = entry && db.getFlow(entry.flow_id);
+      if (flow && run.report) flow = report.flowFor(flow);
+      // A sync run keeps its own entry, which includes the password: leave that out.
+      const { syncEntry, ...rest } = run;
+      const data = entry ? { ...entry.data } : {};
+      delete data.password;
+      return flow ? { ...rest, entry: { ...entry, data }, flow } : null;
+    },
 
-  // ---- Reference-data hierarchy (District/SRO/Mouje-style trees) ----
-  ipcMain.handle('hierarchy:list', (_e, level, parentId) => db.listHierarchyNodes(level, parentId));
-  ipcMain.handle('hierarchy:create', (_e, level, parentId, value, optionValue) =>
-    db.findOrCreateHierarchyNode(level, parentId, value, optionValue)
-  );
-  ipcMain.handle('hierarchy:delete', (_e, id) => db.deleteHierarchyNode(id));
+    // Logs in with the flow's sync account, goes as far as the dropdown for
+    // `field` (choosing `parents` on the way) and reads that one list.
+    'run:sync': (flowId, field, parents) => {
+      const flow = db.getFlow(flowId);
+      if (!flow) return { error: 'Flow not found.' };
+      // Not a data row: id 0 is never stored.
+      const entry = { id: 0, flow_id: flow.id, data: { ...flow.sync_account, ...parents } };
+      const ready = withLogin(flow, entry);
+      if (!ready) return { error: 'Choose a user for the sync account first.' };
+      return engine.startRun(flow, ready, send, { syncField: field });
+    },
+
+    'run:resume': (entryId, answer) => engine.resumeEntry(entryId, answer),
+    'run:stop': (entryId) => engine.stopEntry(entryId),
+
+    // ---- Embedded browser view positioning ----
+    'browserView:setBounds': (bounds) => {
+      browserViewManager.setBounds(bounds);
+      return true;
+    },
+
+    'browserView:hide': () => {
+      browserViewManager.hide();
+      return true;
+    },
+
+    'browserView:zoomIn': () => browserViewManager.zoomIn(),
+    'browserView:zoomOut': () => browserViewManager.zoomOut(),
+    'browserView:zoomReset': () => browserViewManager.zoomReset(),
+    'browserView:getZoom': () => browserViewManager.getZoomFactor(),
+
+    // ---- Reference-data hierarchy (District/SRO/Mouje-style trees) ----
+    'hierarchy:list': (level, parentId) => db.listHierarchyNodes(level, parentId),
+    'hierarchy:create': (level, parentId, value, optionValue) =>
+      db.findOrCreateHierarchyNode(level, parentId, value, optionValue),
+    'hierarchy:syncedAt': (level, parentId) => db.getHierarchySyncedAt(level, parentId),
+    'hierarchy:delete': (id) => db.deleteHierarchyNode(id),
+  };
 }
 
-module.exports = { registerIpcHandlers };
+function registerIpcHandlers(getMainWindow) {
+  const handlers = createHandlers((payload) => {
+    const win = getMainWindow();
+    if (win && !win.isDestroyed()) win.webContents.send('run:event', payload);
+  });
+  for (const [channel, handler] of Object.entries(handlers)) {
+    ipcMain.handle(channel, (_e, ...args) => handler(...args));
+  }
+}
+
+module.exports = { createHandlers, registerIpcHandlers };

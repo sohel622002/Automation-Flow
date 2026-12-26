@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import api from '../lib/api';
+import api, { isBrowserMode } from '../lib/api';
 
 export default function BrowserViewSlot() {
   const ref = useRef(null);
@@ -54,6 +54,7 @@ export default function BrowserViewSlot() {
           page's DOM, so this toolbar must occupy its own space above the view's
           bounds rather than being absolutely positioned over it. */}
       <div className="flex h-10 shrink-0 items-center justify-end gap-0.5 border-b border-border bg-surface-100 px-2">
+        <span className="mr-auto pl-1 text-[13px] font-semibold">Website</span>
         <button
           type="button"
           onClick={zoomOut}
@@ -79,7 +80,14 @@ export default function BrowserViewSlot() {
           +
         </button>
       </div>
-      <div ref={ref} className="min-h-0 flex-1" />
+      <div ref={ref} className="min-h-0 flex-1">
+        {isBrowserMode && (
+          <p className="flex h-full items-center justify-center p-6 text-center text-sm text-foreground-light">
+            Development mode: the website is open in the separate Electron window. Do your part there, then continue
+            the run here.
+          </p>
+        )}
+      </div>
     </div>
   );
 }

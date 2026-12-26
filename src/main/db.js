@@ -2,6 +2,7 @@ const path = require('path');
 const fs = require('fs');
 const { app } = require('electron');
 const Database = require('better-sqlite3');
+const { createStore } = require('./accounts');
 
 const userDataDir = app.getPath('userData');
 if (!fs.existsSync(userDataDir)) fs.mkdirSync(userDataDir, { recursive: true });
@@ -41,6 +42,12 @@ db.exec(`
     created_at TEXT NOT NULL,
     FOREIGN KEY (parent_id) REFERENCES hierarchy_nodes(id) ON DELETE CASCADE
   );
+  CREATE TABLE IF NOT EXISTS hierarchy_lists (
+    level TEXT NOT NULL,
+    parent_id INTEGER NOT NULL, -- 0 for a top-level list
+    synced_at TEXT NOT NULL,
+    PRIMARY KEY (level, parent_id)
+  );
   CREATE INDEX IF NOT EXISTS idx_hierarchy_nodes_level_parent ON hierarchy_nodes(level, parent_id);
 `);
 
@@ -50,8 +57,52 @@ if (!hierarchyColumns.includes('option_value')) {
   db.exec('ALTER TABLE hierarchy_nodes ADD COLUMN option_value TEXT');
 }
 
+// Options that disappear from the website are hidden, not deleted.
+if (!hierarchyColumns.includes('active')) {
+  db.exec('ALTER TABLE hierarchy_nodes ADD COLUMN active INTEGER NOT NULL DEFAULT 1');
+}
+
+// Login used only for reading dropdown lists, kept apart from the data rows.
+if (!db.prepare('PRAGMA table_info(flows)').all().some((c) => c.name === 'sync_account')) {
+  db.exec("ALTER TABLE flows ADD COLUMN sync_account TEXT NOT NULL DEFAULT '{}'");
+}
+
+const accounts = createStore(db);
+if (accounts.needsMigration()) {
+  // Keep a copy from before logins were moved out of the rows.
+  const backup = path.join(userDataDir, 'form-automation-before-users.db');
+  if (!fs.existsSync(backup)) db.prepare('VACUUM INTO ?').run(backup);
+  accounts.migrate();
+}
+
+if (!db.prepare('PRAGMA table_info(entries)').all().some((c) => c.name === 'application')) {
+  db.exec('ALTER TABLE entries ADD COLUMN application TEXT');
+}
+
+// The application a row has filed on the website: { at, confirmed, applicationNo, details }.
+function setApplication(id, application) {
+  db.prepare('UPDATE entries SET application = ?, updated_at = ? WHERE id = ?')
+    .run(application ? JSON.stringify(application) : null, now(), id);
+  return getEntry(id);
+}
+
+// Numbers that already belong to other rows.
+function applicationNumbers(exceptId) {
+  return db
+    .prepare('SELECT application FROM entries WHERE application IS NOT NULL AND id != ?')
+    .all(exceptId)
+    .map((row) => JSON.parse(row.application).applicationNo)
+    .filter(Boolean);
+}
+
 function now() {
   return new Date().toISOString();
+}
+
+if (!db.prepare('PRAGMA table_info(entries)').all().some((c) => c.name === 'created_at')) {
+  db.exec('ALTER TABLE entries ADD COLUMN created_at TEXT');
+  // When older rows were added was never kept; their last change is the closest there is.
+  db.exec('UPDATE entries SET created_at = updated_at');
 }
 
 // ---- Flows ----
@@ -89,11 +140,17 @@ function deleteFlow(id) {
   return true;
 }
 
+function setSyncAccount(id, account) {
+  db.prepare('UPDATE flows SET sync_account = ? WHERE id = ?').run(JSON.stringify(account || {}), id);
+  return true;
+}
+
 function deserializeFlow(row) {
   return {
     ...row,
     field_list: JSON.parse(row.field_list || '[]'),
     steps: JSON.parse(row.steps || '[]'),
+    sync_account: JSON.parse(row.sync_account || '{}'),
   };
 }
 
@@ -112,9 +169,9 @@ function getEntry(id) {
 function createEntry(flowId, data) {
   const ts = now();
   const info = db.prepare(`
-    INSERT INTO entries (flow_id, data, result, status, error_message, updated_at)
-    VALUES (?, ?, NULL, 'pending', NULL, ?)
-  `).run(flowId, JSON.stringify(data || {}), ts);
+    INSERT INTO entries (flow_id, data, result, status, error_message, updated_at, created_at)
+    VALUES (?, ?, NULL, 'pending', NULL, ?, ?)
+  `).run(flowId, JSON.stringify(data || {}), ts, ts);
   return getEntry(info.lastInsertRowid);
 }
 
@@ -144,6 +201,7 @@ function deleteEntry(id) {
 function deserializeEntry(row) {
   return {
     ...row,
+    application: row.application ? JSON.parse(row.application) : null,
     data: JSON.parse(row.data || '{}'),
   };
 }
@@ -152,7 +210,7 @@ function deserializeEntry(row) {
 
 function listHierarchyNodes(level, parentId) {
   return db
-    .prepare('SELECT * FROM hierarchy_nodes WHERE level = ? AND parent_id IS ? ORDER BY value')
+    .prepare('SELECT * FROM hierarchy_nodes WHERE level = ? AND parent_id IS ? AND active = 1 ORDER BY value')
     .all(level, parentId ?? null);
 }
 
@@ -178,17 +236,58 @@ function findOrCreateHierarchyNode(level, parentId, value, optionValue) {
   return getHierarchyNode(info.lastInsertRowid);
 }
 
+// A row may store either the label or the website's code.
+function findHierarchyNode(level, parentId, raw) {
+  return db
+    .prepare('SELECT * FROM hierarchy_nodes WHERE level = ? AND parent_id IS ? AND (value = ? OR option_value = ?) ORDER BY active DESC')
+    .get(level, parentId ?? null, raw, raw);
+}
+
+// Makes the saved list match what the website shows now. Entries are matched by
+// the website's code first, so a renamed entry is updated rather than duplicated.
+const saveHierarchyList = db.transaction((level, parentId, options) => {
+  const existing = db.prepare('SELECT * FROM hierarchy_nodes WHERE level = ? AND parent_id IS ?').all(level, parentId ?? null);
+  const seen = new Set();
+  for (const { text, value } of options) {
+    const node =
+      existing.find((n) => !seen.has(n.id) && n.option_value === value) ||
+      existing.find((n) => !seen.has(n.id) && n.value === text);
+    if (node) {
+      db.prepare('UPDATE hierarchy_nodes SET value = ?, option_value = ?, active = 1 WHERE id = ?').run(text, value, node.id);
+      seen.add(node.id);
+    } else {
+      const info = db
+        .prepare('INSERT INTO hierarchy_nodes (level, parent_id, value, option_value, created_at) VALUES (?, ?, ?, ?, ?)')
+        .run(level, parentId ?? null, text, value, now());
+      seen.add(Number(info.lastInsertRowid));
+    }
+  }
+  for (const node of existing) {
+    if (!seen.has(node.id)) db.prepare('UPDATE hierarchy_nodes SET active = 0 WHERE id = ?').run(node.id);
+  }
+  db.prepare('INSERT OR REPLACE INTO hierarchy_lists (level, parent_id, synced_at) VALUES (?, ?, ?)').run(level, parentId ?? 0, now());
+});
+
+function getHierarchySyncedAt(level, parentId) {
+  const row = db.prepare('SELECT synced_at FROM hierarchy_lists WHERE level = ? AND parent_id = ?').get(level, parentId ?? 0);
+  return row ? row.synced_at : null;
+}
+
 function deleteHierarchyNode(id) {
   db.prepare('DELETE FROM hierarchy_nodes WHERE id = ?').run(id);
   return true;
 }
 
 module.exports = {
+  setApplication,
+  applicationNumbers,
+  accounts,
   listFlows,
   getFlow,
   createFlow,
   updateFlow,
   deleteFlow,
+  setSyncAccount,
   listEntries,
   getEntry,
   createEntry,
@@ -199,4 +298,7 @@ module.exports = {
   getHierarchyNode,
   findOrCreateHierarchyNode,
   deleteHierarchyNode,
+  findHierarchyNode,
+  saveHierarchyList,
+  getHierarchySyncedAt,
 };
