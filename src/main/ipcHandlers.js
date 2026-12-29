@@ -8,22 +8,6 @@ const browserViewManager = require('./browserViewManager');
 const { usesAccounts } = require('./accounts');
 const { createSheetSync } = require('./sheet');
 
-function validateFlow({ name, target_url, field_list, steps }) {
-  const errors = [];
-  if (!name || !String(name).trim()) errors.push('Flow name is required.');
-  if (!target_url || !String(target_url).trim()) errors.push('Target URL is required.');
-  if (!Array.isArray(steps) || steps.length === 0) errors.push('At least one step is required.');
-  const fields = Array.isArray(field_list) ? field_list : [];
-  if (Array.isArray(steps)) {
-    for (const step of steps) {
-      if (['fill', 'select', 'radio'].includes(step.type) && !fields.includes(step.field)) {
-        errors.push(`Step references unknown field "${step.field}".`);
-      }
-    }
-  }
-  return errors;
-}
-
 // Channel name -> handler. Shared by Electron IPC and the dev-only HTTP server
 // (devServer.js), so both frontends run exactly the same backend code.
 // `send` delivers a run event to whichever frontend is listening.
@@ -46,19 +30,6 @@ function createHandlers(send) {
     'flows:list': () => db.listFlows(),
     'flows:get': (id) => db.getFlow(id),
 
-    'flows:create': (flow) => {
-      const errors = validateFlow(flow);
-      if (errors.length) return { error: errors.join(' ') };
-      return db.createFlow(flow);
-    },
-
-    'flows:update': (id, flow) => {
-      const errors = validateFlow(flow);
-      if (errors.length) return { error: errors.join(' ') };
-      return db.updateFlow(id, flow);
-    },
-
-    'flows:delete': (id) => db.deleteFlow(id),
     'flows:setSyncAccount': (id, account) => db.setSyncAccount(id, account),
 
     // ---- Saved website logins ----

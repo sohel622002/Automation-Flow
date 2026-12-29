@@ -88,17 +88,6 @@ export default function App() {
     handleStartRun(currentFlow, entry, result.runId, field);
   }
 
-  async function handleFlowsChanged(savedFlow) {
-    const list = await api.flows.list();
-    setFlows(list);
-    if (savedFlow) {
-      setCurrentFlowId(savedFlow.id);
-    } else if (currentFlowId && !list.find((f) => f.id === currentFlowId)) {
-      setCurrentFlowId(list[0]?.id ?? null);
-    }
-    setActiveTab('data');
-  }
-
   function handleTabChange(tab) {
     setRunVisible(false);
     setActiveTab(tab);
@@ -161,7 +150,7 @@ export default function App() {
             <SheetPage active={activeTab === 'sheet' && !runVisible} />
           </section>
           <section className={`flex-1 overflow-auto px-7 py-5 ${activeTab === 'builder' ? 'block' : 'hidden'}`}>
-            <FlowBuilderPage flows={flows} onFlowsChanged={handleFlowsChanged} />
+            <FlowBuilderPage flows={flows} />
           </section>
           <section className={`flex-1 overflow-auto px-7 py-5 ${activeTab === 'reference' ? 'block' : 'hidden'}`}>
             {runActive && (

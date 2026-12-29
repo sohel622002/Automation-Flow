@@ -3,7 +3,6 @@ const fs = require('fs');
 const { app } = require('electron');
 const Database = require('better-sqlite3');
 const { createStore } = require('./accounts');
-const { sameFlow } = require('./builtin/compare');
 
 const userDataDir = app.getPath('userData');
 if (!fs.existsSync(userDataDir)) fs.mkdirSync(userDataDir, { recursive: true });
@@ -148,31 +147,14 @@ function createFlow({ name, target_url, field_list, steps }) {
   return getFlow(info.lastInsertRowid);
 }
 
-function updateFlow(id, { name, target_url, field_list, steps }) {
-  const ts = now();
-  // Once changed here it is this PC's own, and app updates leave it alone.
-  const before = getFlow(id);
-  if (before && !sameFlow(before, { target_url, field_list: field_list || [], steps: steps || [] })) markBuiltin(id, null);
-  db.prepare(`
-    UPDATE flows SET name = ?, target_url = ?, field_list = ?, steps = ?, updated_at = ?
-    WHERE id = ?
-  `).run(name, target_url, JSON.stringify(field_list || []), JSON.stringify(steps || []), ts, id);
-  return getFlow(id);
-}
-
 function markBuiltin(id, version) {
   db.prepare('UPDATE flows SET builtin = ? WHERE id = ?').run(version, id);
 }
 
-// Replaces the app's own flow with a newer one; its searches stay.
+// Replaces the app's own flow with the one in flow.json; its searches stay.
 function setBuiltinFlow(id, { name, target_url, field_list, steps }, version) {
   db.prepare('UPDATE flows SET name = ?, target_url = ?, field_list = ?, steps = ?, builtin = ?, updated_at = ? WHERE id = ?')
     .run(name, target_url, JSON.stringify(field_list), JSON.stringify(steps), version, now(), id);
-}
-
-function deleteFlow(id) {
-  db.prepare('DELETE FROM flows WHERE id = ?').run(id);
-  return true;
 }
 
 function setSyncAccount(id, account) {
@@ -326,10 +308,8 @@ module.exports = {
   listFlows,
   getFlow,
   createFlow,
-  updateFlow,
   markBuiltin,
   setBuiltinFlow,
-  deleteFlow,
   setSyncAccount,
   listEntries,
   getEntry,

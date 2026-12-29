@@ -7,12 +7,13 @@
     "build:app": "cd app && npm install && npm run build",
     "start": "node scripts/dev-app.js",
     "start:built": "npm run build:app && electron .",
-    "dist": "npm run build:app && electron-builder",
+    "dist": "npm run check-flow && npm run build:app && electron-builder",
     "dev:backend": "node scripts/dev-backend.js",
     "dev:backend:inspect": "node scripts/dev-backend.js --remote-debugging-port=9333",
     "dev:frontend": "npm --prefix app run dev",
     "rebuild": "electron-rebuild -f -w better-sqlite3",
-    "export-flow": "electron scripts/export-flow.js"
+    "export-lists": "electron scripts/export-lists.js",
+    "check-flow": "node scripts/check-flow.js"
   },
   "author": "",
   "license": "UNLICENSED",

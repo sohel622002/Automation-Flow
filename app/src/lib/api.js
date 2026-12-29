@@ -33,7 +33,7 @@ function createHttpApi() {
 
   // Mirrors the shape exposed by preload.js.
   return {
-    flows: group('flows', ['list', 'get', 'create', 'update', 'delete', 'setSyncAccount']),
+    flows: group('flows', ['list', 'get', 'setSyncAccount']),
     accounts: group('accounts', ['list', 'save', 'delete']),
     entries: group('entries', ['list', 'create', 'updateData', 'delete', 'setApplicationNo', 'setPayment', 'setDocuments']),
     sheet: group('sheet', ['status', 'setUrl', 'resend', 'copyScript']),

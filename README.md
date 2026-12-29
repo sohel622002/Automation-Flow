@@ -65,4 +65,6 @@ npm run dist
 
 The flow and the synced dropdown lists ship inside the app (`src/main/builtin/flow.json`), so a new PC only needs a website user. No users, passwords or searches are included.
 
-When the website changes: fix the step on the **Automation** page, run `npm run export-flow`, then `npm run dist` and share the new exe. PCs that have not edited the flow themselves take the newer one on start.
+The **Automation** page is read only. `flow.json` is the only place the flow is edited, and the app replaces its saved copy with it on every start.
+
+When the website changes: edit the step under `flow.steps`, run `npm run check-flow`, then `npm run dist` and share the new exe. To ship dropdown lists synced on this PC, run `npm run export-lists`.

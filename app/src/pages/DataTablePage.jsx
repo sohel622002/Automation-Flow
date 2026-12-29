@@ -80,9 +80,6 @@ export default function DataTablePage({
     return (
       <div className="mx-auto max-w-5xl">
         <PageHeader title="Searches" description="No website form is set up yet." />
-        <Button variant="primary" onClick={() => onGoTo('builder')}>
-          Set one up
-        </Button>
       </div>
     );
   }

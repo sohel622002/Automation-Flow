@@ -1,22 +1,18 @@
 // The flow and dropdown lists that ship with the app, so a new PC needs no setup
-// beyond adding its own website user. flow.json is written by
-// `npm run export-flow`. It never holds users, passwords or searches.
+// beyond adding its own website user. flow.json is the only place the flow is
+// edited: the copy in the database is replaced by it on every start. It never
+// holds users, passwords or searches.
 const bundled = require('./flow.json');
 const { sameFlow } = require('./compare');
 
 function installFlow(db) {
   const flows = db.listFlows();
-  const ours = flows.find((f) => f.builtin !== null);
-  if (ours) {
-    // A newer app brings a newer flow. One edited on this PC is no longer "ours".
-    if (ours.builtin < bundled.version) db.setBuiltinFlow(ours.id, bundled.flow, bundled.version);
-    return;
-  }
-  const match = flows.find((f) => sameFlow(f, bundled.flow));
-  if (match) db.markBuiltin(match.id, bundled.version);
-  // Someone's own flow for this website is left as it is.
-  else if (!flows.some((f) => f.target_url === bundled.flow.target_url)) {
+  // A flow for this website from before it shipped with the app is taken over.
+  const ours = flows.find((f) => f.builtin !== null) || flows.find((f) => f.target_url === bundled.flow.target_url);
+  if (!ours) {
     db.markBuiltin(db.createFlow(bundled.flow).id, bundled.version);
+  } else if (ours.builtin !== bundled.version || ours.name !== bundled.flow.name || !sameFlow(ours, bundled.flow)) {
+    db.setBuiltinFlow(ours.id, bundled.flow, bundled.version);
   }
 }
 

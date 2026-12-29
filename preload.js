@@ -4,9 +4,6 @@ contextBridge.exposeInMainWorld('api', {
   flows: {
     list: () => ipcRenderer.invoke('flows:list'),
     get: (id) => ipcRenderer.invoke('flows:get', id),
-    create: (flow) => ipcRenderer.invoke('flows:create', flow),
-    update: (id, flow) => ipcRenderer.invoke('flows:update', id, flow),
-    delete: (id) => ipcRenderer.invoke('flows:delete', id),
     setSyncAccount: (id, account) => ipcRenderer.invoke('flows:setSyncAccount', id, account),
   },
   accounts: {
