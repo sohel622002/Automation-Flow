@@ -1,10 +1,12 @@
-const { ipcMain } = require('electron');
+const { app, clipboard, ipcMain } = require('electron');
 const db = require('./db');
+const builtin = require('./builtin');
 const application = require('./application');
 const report = require('./report');
 const engine = require('./automationEngine');
 const browserViewManager = require('./browserViewManager');
 const { usesAccounts } = require('./accounts');
+const { createSheetSync } = require('./sheet');
 
 function validateFlow({ name, target_url, field_list, steps }) {
   const errors = [];
@@ -26,6 +28,12 @@ function validateFlow({ name, target_url, field_list, steps }) {
 // (devServer.js), so both frontends run exactly the same backend code.
 // `send` delivers a run event to whichever frontend is listening.
 function createHandlers(send) {
+  builtin.install(db);
+  db.stopInterrupted();
+  // While developing, a stand-in on this PC may take the sheet's place.
+  const local = (url) => !app.isPackaged && /^http:\/\/127\.0\.0\.1:\d+\//.test(url);
+  const sheet = createSheetSync(db, { allow: local }).start();
+
   // The login is looked up only at run time; it is never stored with the row.
   const withLogin = (flow, entry) => {
     if (!usesAccounts(flow)) return entry;
@@ -71,7 +79,7 @@ function createHandlers(send) {
       const current = db.getEntry(id)?.application || { at: null, details: {} };
       // A different number is a different application: its payment is not known.
       const other = current.applicationNo && current.applicationNo !== applicationNo;
-      return db.setApplication(id, { ...current, ...(other ? { payment: null } : {}), applicationNo, confirmed: true });
+      return db.setApplication(id, { ...current, ...(other ? { payment: null, documents: [] } : {}), applicationNo, confirmed: true });
     },
     // The outcome told from the row, e.g. when the run is no longer open.
     'entries:setPayment': (id, payment) => {
@@ -84,6 +92,23 @@ function createHandlers(send) {
       else if (payment === 'failed') db.updateEntryStatus(id, 'failed', { error_message: application.failedMessage(next) });
       else db.updateEntryStatus(id, 'stopped');
       return db.getEntry(id);
+    },
+
+    // Which documents of the report were ticked, so they can be followed up.
+    'entries:setDocuments': (id, documents) => {
+      const entry = db.getEntry(id);
+      if (!entry?.application || !Array.isArray(documents)) return { error: 'This search has no application.' };
+      const kept = documents.map((d) => ({ no: String(d.no), year: String(d.year) }));
+      return db.setApplication(id, { ...entry.application, documents: kept });
+    },
+
+    // ---- The Google Sheet copy ----
+    'sheet:status': () => sheet.status(),
+    'sheet:setUrl': (url) => sheet.setUrl(url),
+    'sheet:resend': () => sheet.resend(),
+    'sheet:copyScript': () => {
+      clipboard.writeText(sheet.script());
+      return true;
     },
 
     // ---- Automation run ----

@@ -35,7 +35,8 @@ function createHttpApi() {
   return {
     flows: group('flows', ['list', 'get', 'create', 'update', 'delete', 'setSyncAccount']),
     accounts: group('accounts', ['list', 'save', 'delete']),
-    entries: group('entries', ['list', 'create', 'updateData', 'delete', 'setApplicationNo', 'setPayment']),
+    entries: group('entries', ['list', 'create', 'updateData', 'delete', 'setApplicationNo', 'setPayment', 'setDocuments']),
+    sheet: group('sheet', ['status', 'setUrl', 'resend', 'copyScript']),
     run: {
       ...group('run', ['start', 'get', 'sync', 'report', 'resume', 'stop']),
       onEvent: (callback) => {

@@ -6,7 +6,14 @@ import { inputClass, labelClass } from './ui';
 import { fieldGroups, label, missingFields } from '../lib/rows';
 import { cascadeChain, daysSince, selectSteps, STALE_AFTER_DAYS, syncedLabel, fixedValueOf } from '../lib/flowLists';
 
-const matches = (node, raw) => node.value === raw || node.option_value === raw;
+// Two villages can share a name, so a row also keeps the website's code.
+const codeKey = (field) => `${field}#code`;
+
+// The saved entry a row means; none if several share its name and no code says which.
+function pick(nodes, raw, code) {
+  const same = nodes.filter((n) => n.value === raw || n.option_value === raw);
+  return same.find((n) => n.option_value === code) || (same.length === 1 ? same[0] : undefined);
+}
 
 // The saved list for every dropdown field, narrowed by what is chosen above it.
 async function loadLists(flow, data) {
@@ -14,7 +21,7 @@ async function loadLists(flow, data) {
   for (const step of selectSteps(flow)) {
     let parentId = null;
     if (step.parentField) {
-      const parent = lists[step.parentField]?.nodes.find((n) => matches(n, data[step.parentField]));
+      const parent = pick(lists[step.parentField]?.nodes || [], data[step.parentField], data[codeKey(step.parentField)]);
       if (!parent) {
         lists[step.field] = { nodes: [], waiting: true };
         continue;
@@ -49,10 +56,14 @@ export default function RowModal({ flow, title, accounts, initialData, onSave, o
     steps.filter((s) => s.parentField === field).flatMap((s) => [s.field, ...descendants(s.field)]);
 
   // Changing a choice clears everything that depends on it.
-  function setValue(field, value) {
+  function setValue(field, value, code) {
     setData((prev) => {
-      const next = { ...prev, [field]: value };
-      descendants(field).forEach((f) => (next[f] = ''));
+      const next = { ...prev, [field]: value, [codeKey(field)]: code };
+      descendants(field).forEach((f) => {
+        next[f] = '';
+        next[codeKey(f)] = undefined;
+      });
+      if (code === undefined) delete next[codeKey(field)];
       return next;
     });
   }
@@ -67,7 +78,14 @@ export default function RowModal({ flow, title, accounts, initialData, onSave, o
     const list = lists[field] || { nodes: [] };
     const value = data[field] || '';
     const stored = (node) => (step.matchBy === 'value' ? (node.option_value ?? node.value) : node.value);
-    const known = list.nodes.some((n) => stored(n) === value);
+    const chosen = pick(list.nodes, value, data[codeKey(field)]);
+    const names = list.nodes.map((n) => n.value);
+    const shared = new Set(names.filter((n, i) => names.indexOf(n) !== i));
+    const choose = (id) => {
+      const node = list.nodes.find((n) => String(n.id) === id);
+      if (node) setValue(field, stored(node), step.matchBy === 'value' ? undefined : (node.option_value ?? undefined));
+      else setValue(field, '');
+    };
     const stale = list.syncedAt && daysSince(list.syncedAt) >= STALE_AFTER_DAYS;
 
     return (
@@ -83,12 +101,22 @@ export default function RowModal({ flow, title, accounts, initialData, onSave, o
             onChange={(e) => setValue(field, e.target.value)}
           />
         ) : (
-          <select id={id} className={inputClass} value={value} onChange={(e) => setValue(field, e.target.value)}>
+          <select
+            id={id}
+            className={inputClass}
+            value={chosen ? String(chosen.id) : value ? 'saved' : ''}
+            onChange={(e) => choose(e.target.value)}
+          >
             <option value="">Choose…</option>
-            {value && !known && <option value={value}>{value} (not in the list)</option>}
+            {value && !chosen && (
+              <option value="saved">
+                {value} ({shared.has(value) ? 'choose which one' : 'not in the list'})
+              </option>
+            )}
             {list.nodes.map((n) => (
-              <option key={n.id} value={stored(n)}>
+              <option key={n.id} value={String(n.id)}>
                 {n.value}
+                {shared.has(n.value) ? ` (code ${n.option_value})` : ''}
               </option>
             ))}
           </select>

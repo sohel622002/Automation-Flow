@@ -3,6 +3,7 @@ const fs = require('fs');
 const { app } = require('electron');
 const Database = require('better-sqlite3');
 const { createStore } = require('./accounts');
+const { sameFlow } = require('./builtin/compare');
 
 const userDataDir = app.getPath('userData');
 if (!fs.existsSync(userDataDir)) fs.mkdirSync(userDataDir, { recursive: true });
@@ -67,6 +68,11 @@ if (!db.prepare('PRAGMA table_info(flows)').all().some((c) => c.name === 'sync_a
   db.exec("ALTER TABLE flows ADD COLUMN sync_account TEXT NOT NULL DEFAULT '{}'");
 }
 
+// The version of the app's own flow that a row holds; empty for any other flow.
+if (!db.prepare('PRAGMA table_info(flows)').all().some((c) => c.name === 'builtin')) {
+  db.exec('ALTER TABLE flows ADD COLUMN builtin INTEGER');
+}
+
 const accounts = createStore(db);
 if (accounts.needsMigration()) {
   // Keep a copy from before logins were moved out of the rows.
@@ -105,6 +111,22 @@ if (!db.prepare('PRAGMA table_info(entries)').all().some((c) => c.name === 'crea
   db.exec('UPDATE entries SET created_at = updated_at');
 }
 
+// ---- Small settings, and the lines the Google Sheet already has ----
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS sheet_rows (id TEXT PRIMARY KEY, line TEXT NOT NULL);
+`);
+
+const getSetting = (key) => db.prepare('SELECT value FROM settings WHERE key = ?').get(key)?.value;
+const setSetting = (key, value) => db.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').run(key, value);
+const sheetSent = () => new Map(db.prepare('SELECT id, line FROM sheet_rows').all().map((r) => [r.id, r.line]));
+
+function setSheetSent(id, line) {
+  if (line === null) db.prepare('DELETE FROM sheet_rows WHERE id = ?').run(id);
+  else db.prepare('INSERT OR REPLACE INTO sheet_rows (id, line) VALUES (?, ?)').run(id, line);
+}
+
 // ---- Flows ----
 
 function listFlows() {
@@ -128,11 +150,24 @@ function createFlow({ name, target_url, field_list, steps }) {
 
 function updateFlow(id, { name, target_url, field_list, steps }) {
   const ts = now();
+  // Once changed here it is this PC's own, and app updates leave it alone.
+  const before = getFlow(id);
+  if (before && !sameFlow(before, { target_url, field_list: field_list || [], steps: steps || [] })) markBuiltin(id, null);
   db.prepare(`
     UPDATE flows SET name = ?, target_url = ?, field_list = ?, steps = ?, updated_at = ?
     WHERE id = ?
   `).run(name, target_url, JSON.stringify(field_list || []), JSON.stringify(steps || []), ts, id);
   return getFlow(id);
+}
+
+function markBuiltin(id, version) {
+  db.prepare('UPDATE flows SET builtin = ? WHERE id = ?').run(version, id);
+}
+
+// Replaces the app's own flow with a newer one; its searches stay.
+function setBuiltinFlow(id, { name, target_url, field_list, steps }, version) {
+  db.prepare('UPDATE flows SET name = ?, target_url = ?, field_list = ?, steps = ?, builtin = ?, updated_at = ? WHERE id = ?')
+    .run(name, target_url, JSON.stringify(field_list), JSON.stringify(steps), version, now(), id);
 }
 
 function deleteFlow(id) {
@@ -193,6 +228,11 @@ function updateEntryStatus(id, status, { result, error_message } = {}) {
   return getEntry(id);
 }
 
+// At start no run is going, so a row still marked as in one was cut off.
+function stopInterrupted() {
+  return db.prepare("UPDATE entries SET status = 'stopped', updated_at = ? WHERE status IN ('running', 'paused')").run(now()).changes;
+}
+
 function deleteEntry(id) {
   db.prepare('DELETE FROM entries WHERE id = ?').run(id);
   return true;
@@ -220,9 +260,10 @@ function getHierarchyNode(id) {
 
 function findOrCreateHierarchyNode(level, parentId, value, optionValue) {
   const trimmed = String(value).trim();
+  // Where a name is used twice, the code picks the right one.
   const existing = db
-    .prepare('SELECT * FROM hierarchy_nodes WHERE level = ? AND parent_id IS ? AND value = ?')
-    .get(level, parentId ?? null, trimmed);
+    .prepare('SELECT * FROM hierarchy_nodes WHERE level = ? AND parent_id IS ? AND value = ? ORDER BY option_value IS ? DESC')
+    .get(level, parentId ?? null, trimmed, optionValue ?? null);
   if (existing) {
     if (optionValue !== undefined && optionValue !== null && existing.option_value !== optionValue) {
       db.prepare('UPDATE hierarchy_nodes SET option_value = ? WHERE id = ?').run(optionValue, existing.id);
@@ -245,7 +286,7 @@ function findHierarchyNode(level, parentId, raw) {
 
 // Makes the saved list match what the website shows now. Entries are matched by
 // the website's code first, so a renamed entry is updated rather than duplicated.
-const saveHierarchyList = db.transaction((level, parentId, options) => {
+const saveHierarchyList = db.transaction((level, parentId, options, syncedAt) => {
   const existing = db.prepare('SELECT * FROM hierarchy_nodes WHERE level = ? AND parent_id IS ?').all(level, parentId ?? null);
   const seen = new Set();
   for (const { text, value } of options) {
@@ -265,7 +306,7 @@ const saveHierarchyList = db.transaction((level, parentId, options) => {
   for (const node of existing) {
     if (!seen.has(node.id)) db.prepare('UPDATE hierarchy_nodes SET active = 0 WHERE id = ?').run(node.id);
   }
-  db.prepare('INSERT OR REPLACE INTO hierarchy_lists (level, parent_id, synced_at) VALUES (?, ?, ?)').run(level, parentId ?? 0, now());
+  db.prepare('INSERT OR REPLACE INTO hierarchy_lists (level, parent_id, synced_at) VALUES (?, ?, ?)').run(level, parentId ?? 0, syncedAt || now());
 });
 
 function getHierarchySyncedAt(level, parentId) {
@@ -286,6 +327,8 @@ module.exports = {
   getFlow,
   createFlow,
   updateFlow,
+  markBuiltin,
+  setBuiltinFlow,
   deleteFlow,
   setSyncAccount,
   listEntries,
@@ -294,6 +337,11 @@ module.exports = {
   updateEntryData,
   updateEntryStatus,
   deleteEntry,
+  stopInterrupted,
+  getSetting,
+  setSetting,
+  sheetSent,
+  setSheetSent,
   listHierarchyNodes,
   getHierarchyNode,
   findOrCreateHierarchyNode,

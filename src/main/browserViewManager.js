@@ -13,7 +13,7 @@ function createBrowserView(mainWindow) {
       nodeIntegration: false,
     },
   });
-  view.setBackgroundColor('#0b0f1a');
+  view.setBackgroundColor('#111111');
   mainWindow.setBrowserView(view);
   view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
   view.webContents.setZoomFactor(DEFAULT_ZOOM);

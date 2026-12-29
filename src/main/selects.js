@@ -2,6 +2,18 @@
 // dependent ones to reload, and saving their options as local lists.
 const db = require('./db');
 
+// Two villages can share a name, so a row also keeps the website's code.
+const codeKey = (field) => `${field}#code`;
+
+// The option a row means. Null if it is not there, or if several share its name
+// and no code says which.
+function pickStored(options, stored, code, matchBy) {
+  if (!stored) return null;
+  if (matchBy === 'value') return options.find((o) => o.value === stored) || null;
+  const same = options.filter((o) => o.text === stored);
+  return same.find((o) => o.value === code) || (same.length === 1 ? same[0] : null);
+}
+
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -139,6 +151,8 @@ function closestOption(options, wanted) {
 }
 
 module.exports = {
+  codeKey,
+  pickStored,
   settle,
   closestOption,
   waitForOptions,

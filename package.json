@@ -11,7 +11,8 @@
     "dev:backend": "node scripts/dev-backend.js",
     "dev:backend:inspect": "node scripts/dev-backend.js --remote-debugging-port=9333",
     "dev:frontend": "npm --prefix app run dev",
-    "rebuild": "electron-rebuild -f -w better-sqlite3"
+    "rebuild": "electron-rebuild -f -w better-sqlite3",
+    "export-flow": "electron scripts/export-flow.js"
   },
   "author": "",
   "license": "UNLICENSED",

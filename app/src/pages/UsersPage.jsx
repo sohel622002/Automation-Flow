@@ -85,8 +85,10 @@ export default function UsersPage({ accounts, onChanged }) {
               {account.user_name.slice(0, 1).toUpperCase()}
             </span>
             <span className="min-w-0 flex-1 truncate font-semibold">{account.user_name}</span>
-            <Button onClick={() => setForm(account)}>Edit</Button>
-            <Button variant="destructive" onClick={() => remove(account)}>
+            <Button variant="ghost" onClick={() => setForm(account)}>
+              Edit
+            </Button>
+            <Button variant="ghost" className="hover:!text-destructive-500" onClick={() => remove(account)}>
               Delete
             </Button>
           </li>

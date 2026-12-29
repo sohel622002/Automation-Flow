@@ -7,6 +7,7 @@ import DataTablePage from './pages/DataTablePage';
 import FlowBuilderPage from './pages/FlowBuilderPage';
 import ReferenceDataPage from './pages/ReferenceDataPage';
 import RunView from './pages/RunView';
+import SheetPage from './pages/SheetPage';
 import UsersPage from './pages/UsersPage';
 
 export default function App() {
@@ -139,9 +140,9 @@ export default function App() {
         compact={runVisible}
       />
 
-      <main className="relative flex flex-1 overflow-hidden">
+      <main className="relative my-2 mr-2 flex flex-1 overflow-hidden rounded-xl border border-border bg-surface-100 shadow-xs">
         <div className={`flex-1 overflow-hidden ${runVisible ? 'hidden' : 'flex'}`}>
-          <section className={`flex-1 overflow-auto px-6 py-6 ${activeTab === 'data' ? 'block' : 'hidden'}`}>
+          <section className={`flex-1 overflow-auto px-7 py-5 ${activeTab === 'data' ? 'block' : 'hidden'}`}>
             <DataTablePage
               flow={currentFlow}
               accounts={accounts}
@@ -153,13 +154,16 @@ export default function App() {
               registerRowStatusUpdater={registerRowStatusUpdater}
             />
           </section>
-          <section className={`flex-1 overflow-auto px-6 py-6 ${activeTab === 'users' ? 'block' : 'hidden'}`}>
+          <section className={`flex-1 overflow-auto px-7 py-5 ${activeTab === 'users' ? 'block' : 'hidden'}`}>
             <UsersPage accounts={accounts} onChanged={reloadAccounts} />
           </section>
-          <section className={`flex-1 overflow-auto px-6 py-6 ${activeTab === 'builder' ? 'block' : 'hidden'}`}>
+          <section className={`flex-1 overflow-auto px-7 py-5 ${activeTab === 'sheet' ? 'block' : 'hidden'}`}>
+            <SheetPage active={activeTab === 'sheet' && !runVisible} />
+          </section>
+          <section className={`flex-1 overflow-auto px-7 py-5 ${activeTab === 'builder' ? 'block' : 'hidden'}`}>
             <FlowBuilderPage flows={flows} onFlowsChanged={handleFlowsChanged} />
           </section>
-          <section className={`flex-1 overflow-auto px-6 py-6 ${activeTab === 'reference' ? 'block' : 'hidden'}`}>
+          <section className={`flex-1 overflow-auto px-7 py-5 ${activeTab === 'reference' ? 'block' : 'hidden'}`}>
             {runActive && (
               <div className="mx-auto mb-3 max-w-5xl">
                 <Button onClick={() => setRunVisible(true)}>Back to the run</Button>

@@ -21,6 +21,13 @@ contextBridge.exposeInMainWorld('api', {
     delete: (id) => ipcRenderer.invoke('entries:delete', id),
     setApplicationNo: (id, number) => ipcRenderer.invoke('entries:setApplicationNo', id, number),
     setPayment: (id, payment) => ipcRenderer.invoke('entries:setPayment', id, payment),
+    setDocuments: (id, documents) => ipcRenderer.invoke('entries:setDocuments', id, documents),
+  },
+  sheet: {
+    status: () => ipcRenderer.invoke('sheet:status'),
+    setUrl: (url) => ipcRenderer.invoke('sheet:setUrl', url),
+    resend: () => ipcRenderer.invoke('sheet:resend'),
+    copyScript: () => ipcRenderer.invoke('sheet:copyScript'),
   },
   run: {
     start: (entryId) => ipcRenderer.invoke('run:start', entryId),

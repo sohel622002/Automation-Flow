@@ -40,17 +40,38 @@ async function findStartStep(flow, entry, webContents, report) {
     await webContents.session.clearStorageData({ storages: ['cookies'] });
     login = null;
   } else if (login) {
-    try {
-      await webContents.loadURL(login.url);
-      await waitForSelectorOnPage(webContents, flow.steps[marker].selector, 5000);
-      report('Still logged in, login skipped');
-      return { startAt: marker, marker, key };
-    } catch (_) {
-      report('Session has ended, logging in again');
-      login = null;
+    // The page seen after signing in, then the login address itself, which may
+    // show the signed-in page to someone who is still signed in.
+    const opening = flow.steps.slice(0, marker).find((s) => s.type === 'goto');
+    for (const url of new Set([login.url, opening?.url || flow.target_url])) {
+      // A redirect is reported as a failed load although a page does arrive.
+      await webContents.loadURL(url).catch(() => {});
+      if (await isSignedIn(webContents, flow.steps[marker].selector, fields[0]?.selector)) {
+        report('Still logged in, login skipped');
+        return { startAt: marker, marker, key };
+      }
     }
+    report('Session has ended, logging in again');
+    // Leftovers of the old session must not stand in the way of the new one.
+    await webContents.session.clearStorageData({ storages: ['cookies'] });
+    login = null;
   }
   return { startAt: 0, marker, key };
+}
+
+// Waits for the page to show which it is: signed in, or asking for the login.
+async function isSignedIn(webContents, markerSelector, loginBox, timeoutMs = 15000) {
+  const look = `document.querySelector(${JSON.stringify(loginBox || null)} || 'input[type=password]') ? 'out' : document.querySelector(${JSON.stringify(markerSelector)}) ? 'in' : ''`;
+  const start = Date.now();
+  await selects.settle(webContents);
+  while (Date.now() - start < timeoutMs) {
+    const state = await webContents.executeJavaScript(look).catch(() => '');
+    if (state) return state === 'in';
+    // A finished page showing neither (an error page) will not change.
+    if (!webContents.isLoading() && Date.now() - start > 3000) return false;
+    await sleep(200);
+  }
+  return false;
 }
 
 // Puts the cursor where the person has to type (e.g. the captcha box). With no
@@ -508,7 +529,8 @@ async function executeStep(step, ctx) {
 
       let match = null;
       if (fixed) match = selects.closestOption(options, fixed);
-      else if (storedValue) match = options.find((o) => o[matchBy] === storedValue);
+      else match = selects.pickStored(options, storedValue, entry.data?.[selects.codeKey(step.field)], matchBy);
+      const sharing = !match && !fixed && matchBy === 'text' ? options.filter((o) => o.text === storedValue).length : 0;
       if (match) {
         await selects.chooseOption(webContents, step.selector, match.value, childSelectors);
         picks[step.field] = match;
@@ -516,7 +538,7 @@ async function executeStep(step, ctx) {
       }
 
       // Picking something else by hand would save the next list under the wrong parent.
-      if (syncing && storedValue) {
+      if (syncing && storedValue && sharing < 2) {
         throw new Error(`"${storedValue}" is no longer in the website's "${step.field}" list. Sync that list first.`);
       }
 
@@ -526,7 +548,10 @@ async function executeStep(step, ctx) {
       emit('manualSelect', {
         entryId,
         field: step.field,
-        label: `Select a value for "${step.field}" in the browser, then continue.`,
+        label:
+          sharing > 1
+            ? `${sharing} entries are called "${storedValue}" in "${step.field}". Pick the right one in the browser, then continue.`
+            : `Select a value for "${step.field}" in the browser, then continue.`,
         options,
       });
       setStatus('paused');
@@ -545,9 +570,10 @@ async function executeStep(step, ctx) {
       `);
       if (picked) {
         const capturedValue = picked[matchBy];
-        entry.data = { ...entry.data, [step.field]: capturedValue };
-        if (syncing) db.setSyncAccount(flow.id, { ...flow.sync_account, [step.field]: capturedValue });
-        else db.updateEntryData(entryId, { ...db.getEntry(entryId).data, [step.field]: capturedValue });
+        const chosen = { [step.field]: capturedValue, [selects.codeKey(step.field)]: picked.value };
+        entry.data = { ...entry.data, ...chosen };
+        if (syncing) db.setSyncAccount(flow.id, { ...flow.sync_account, ...chosen });
+        else db.updateEntryData(entryId, { ...db.getEntry(entryId).data, ...chosen });
         picks[step.field] = picked;
         emit('dataUpdate', { entryId, field: step.field, value: capturedValue });
       }

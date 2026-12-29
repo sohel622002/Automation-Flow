@@ -1,0 +1,1218 @@
+{
+ "version": 1,
+ "flow": {
+  "name": "Search Property",
+  "target_url": "https://garvi.gujarat.gov.in/CitizenApp/Registration/FrmCitizenLogin_New.aspx",
+  "field_list": [
+   "user_name",
+   "password",
+   "Application Type",
+   "District",
+   "Sub Registrar Office",
+   "Mouje",
+   "Land Type",
+   "Property Description",
+   "Search Start Year",
+   "Search End Year",
+   "Search Text",
+   "Payment Through",
+   "Application Fee",
+   "Stamp Fee",
+   "Total Fee"
+  ],
+  "steps": [
+   {
+    "type": "goto",
+    "url": "https://garvi.gujarat.gov.in/CitizenApp/Registration/FrmCitizenLogin_New.aspx"
+   },
+   {
+    "type": "waitForSelector",
+    "selector": "#MainContent_txtUserName",
+    "timeoutMs": 30000
+   },
+   {
+    "type": "fill",
+    "selector": "#MainContent_txtUserName",
+    "field": "user_name"
+   },
+   {
+    "type": "fill",
+    "selector": "#MainContent_txtPassword",
+    "field": "password"
+   },
+   {
+    "type": "focus",
+    "selector": ""
+   },
+   {
+    "type": "waitForSelector",
+    "selector": "#lnkApplication",
+    "timeoutMs": 300000,
+    "loginCheck": true
+   },
+   {
+    "type": "click",
+    "selector": "#lnkApplication"
+   },
+   {
+    "type": "waitForSelector",
+    "selector": "#ContentPlaceHolder1_ddlApplicationType1",
+    "timeoutMs": 30000
+   },
+   {
+    "type": "resumeApplication",
+    "radio": "#ContentPlaceHolder1_ddlApptype_1",
+    "newRadio": "#ContentPlaceHolder1_ddlApptype_0",
+    "appTypeField": "Application Type",
+    "districtField": "District",
+    "officeField": "Sub Registrar Office"
+   },
+   {
+    "type": "select",
+    "selector": "#ContentPlaceHolder1_ddlApplicationType1",
+    "field": "Application Type",
+    "matchBy": "text",
+    "waitForOptionsMin": 1,
+    "fixedValue": "Search With EC Report"
+   },
+   {
+    "type": "select",
+    "selector": "#ContentPlaceHolder1_ddldistrict",
+    "field": "District",
+    "matchBy": "text",
+    "waitForOptionsMin": 1
+   },
+   {
+    "type": "delay",
+    "ms": 2500
+   },
+   {
+    "type": "select",
+    "selector": "#ContentPlaceHolder1_ddloffice",
+    "field": "Sub Registrar Office",
+    "matchBy": "text",
+    "waitForOptionsMin": 1,
+    "parentField": "District"
+   },
+   {
+    "type": "delay",
+    "ms": 2500
+   },
+   {
+    "type": "click",
+    "selector": "#ContentPlaceHolder1_btnnewapplication",
+    "createsApplication": true
+   },
+   {
+    "type": "verifyForm"
+   },
+   {
+    "type": "radio",
+    "selector": "[name=\"ctl00$ContentPlaceHolder1$rbllandtype\"]",
+    "field": "Land Type",
+    "options": [
+     "AGRICULTURE",
+     "BOTH AGRICULTURE & NON-AGRICULTURE (Residence/Commercial/Industrial/Openland)"
+    ]
+   },
+   {
+    "type": "select",
+    "selector": "#ContentPlaceHolder1_ddlvillage",
+    "field": "Mouje",
+    "matchBy": "text",
+    "waitForOptionsMin": 1,
+    "parentField": "Sub Registrar Office"
+   },
+   {
+    "type": "fill",
+    "selector": "#ContentPlaceHolder1_Txtpropertyno",
+    "field": "Property Description"
+   },
+   {
+    "type": "fill",
+    "selector": "#ContentPlaceHolder1_txtYearF",
+    "field": "Search Start Year",
+    "maxLength": 4
+   },
+   {
+    "type": "fill",
+    "selector": "#ContentPlaceHolder1_TxtTYear",
+    "field": "Search End Year",
+    "maxLength": 4
+   },
+   {
+    "type": "fill",
+    "selector": "#ContentPlaceHolder1_txtsearchtext",
+    "field": "Search Text",
+    "maxLength": 5
+   },
+   {
+    "type": "select",
+    "selector": "#ContentPlaceHolder1_ddlstampdutypaidby",
+    "field": "Payment Through",
+    "matchBy": "text",
+    "optional": true
+   },
+   {
+    "type": "extract",
+    "field": "Application Fee",
+    "label": "Application Fee"
+   },
+   {
+    "type": "extract",
+    "field": "Stamp Fee",
+    "label": "Stamp/Court Fee"
+   },
+   {
+    "type": "extract",
+    "field": "Total Fee",
+    "label": "Total Fee"
+   },
+   {
+    "type": "click",
+    "selector": "#ContentPlaceHolder1_btnsave",
+    "text": "Save & Continue",
+    "ask": "Press \"Save & Continue\" on the website, then continue."
+   },
+   {
+    "type": "verifyText",
+    "expect": [
+     {
+      "caption": "Search Start Year",
+      "field": "Search Start Year"
+     },
+     {
+      "caption": "Property Search To (Year indicate)",
+      "field": "Search End Year"
+     },
+     {
+      "caption": "Property Search Text",
+      "field": "Search Text"
+     }
+    ]
+   },
+   {
+    "type": "click",
+    "text": "Save & Go To Payment",
+    "ask": "Press \"Save & Go To Payment\" on the website, then continue."
+   },
+   {
+    "type": "check",
+    "text": "Declaration",
+    "ask": "Tick the Declaration box on the website, then continue."
+   },
+   {
+    "type": "click",
+    "text": "Confirm",
+    "ask": "Close the declaration popup on the website (and press Confirm if you see it), then continue."
+   },
+   {
+    "type": "readApplicationNo"
+   },
+   {
+    "type": "manualPause",
+    "label": "Pay on the website, then tell me how it went.",
+    "payment": true
+   }
+  ]
+ },
+ "lists": [
+  {
+   "level": "Application Type",
+   "parents": [],
+   "syncedAt": "2026-12-26T12:04:59.623Z",
+   "options": [
+    {
+     "text": "Search With EC Report",
+     "value": "3"
+    },
+    {
+     "text": "Index-2",
+     "value": "1"
+    },
+    {
+     "text": "Search",
+     "value": "2"
+    },
+    {
+     "text": "Certified Copy(પેજ સાઈજ 34-3 સે.મી * 21-6 સે.મી)",
+     "value": "4"
+    },
+    {
+     "text": "Certified Copy(પેજ સાઈજ 30-5 સે.મી * 19-0 સે.મી)",
+     "value": "5"
+    },
+    {
+     "text": "Certified Copy(પેજ સાઈજ 25-4 સે.મી * 15-2 સે.મી)",
+     "value": "6"
+    },
+    {
+     "text": "Certified Copy(પેજ સાઈજ 18-5 સે.મી * 11-4 સે.મી)",
+     "value": "7"
+    },
+    {
+     "text": "Jantri Copy",
+     "value": "8"
+    },
+    {
+     "text": "Duplicate Registration Receipt Copy",
+     "value": "9"
+    },
+    {
+     "text": "Will Index Copy",
+     "value": "14"
+    },
+    {
+     "text": "Section 64-67 Memo Index Copy",
+     "value": "15"
+    }
+   ]
+  },
+  {
+   "level": "District",
+   "parents": [],
+   "syncedAt": "2026-12-26T12:05:02.142Z",
+   "options": [
+    {
+     "text": "AHMEDABAD",
+     "value": "12"
+    },
+    {
+     "text": "AMRELI",
+     "value": "5"
+    },
+    {
+     "text": "ANAND",
+     "value": "22"
+    },
+    {
+     "text": "ARVALLI",
+     "value": "31"
+    },
+    {
+     "text": "BANASKANTHA",
+     "value": "8"
+    },
+    {
+     "text": "BHARUCH",
+     "value": "16"
+    },
+    {
+     "text": "BHAVNAGAR",
+     "value": "4"
+    },
+    {
+     "text": "BOTAD",
+     "value": "30"
+    },
+    {
+     "text": "CHHOTAUDEPUR",
+     "value": "33"
+    },
+    {
+     "text": "DAHOD",
+     "value": "23"
+    },
+    {
+     "text": "DANG",
+     "value": "19"
+    },
+    {
+     "text": "DEV BHUMI-DWARKA",
+     "value": "27"
+    },
+    {
+     "text": "GANDHINAGAR",
+     "value": "11"
+    },
+    {
+     "text": "GIR SOMNATH",
+     "value": "29"
+    },
+    {
+     "text": "JAMNAGAR",
+     "value": "1"
+    },
+    {
+     "text": "JUNAGADH",
+     "value": "6"
+    },
+    {
+     "text": "KACHCHH",
+     "value": "7"
+    },
+    {
+     "text": "KHEDA",
+     "value": "13"
+    },
+    {
+     "text": "MAHESANA",
+     "value": "10"
+    },
+    {
+     "text": "MAHISAGAR",
+     "value": "32"
+    },
+    {
+     "text": "MORBI",
+     "value": "28"
+    },
+    {
+     "text": "NARMADA",
+     "value": "24"
+    },
+    {
+     "text": "NAVSARI",
+     "value": "25"
+    },
+    {
+     "text": "PANCHMAHAL",
+     "value": "14"
+    },
+    {
+     "text": "PATAN",
+     "value": "21"
+    },
+    {
+     "text": "PORBANDAR",
+     "value": "20"
+    },
+    {
+     "text": "RAJKOT",
+     "value": "2"
+    },
+    {
+     "text": "SABARKANTHA",
+     "value": "9"
+    },
+    {
+     "text": "SURAT",
+     "value": "17"
+    },
+    {
+     "text": "SURENDRANAGAR",
+     "value": "3"
+    },
+    {
+     "text": "TAPI",
+     "value": "26"
+    },
+    {
+     "text": "VADODARA",
+     "value": "15"
+    },
+    {
+     "text": "VALSAD",
+     "value": "18"
+    },
+    {
+     "text": "VAV-THARAD",
+     "value": "34"
+    }
+   ]
+  },
+  {
+   "level": "Payment Through",
+   "parents": [],
+   "syncedAt": "2026-12-26T12:05:37.927Z",
+   "options": [
+    {
+     "text": "SBI Epay",
+     "value": "SBI"
+    },
+    {
+     "text": "Cyber Treasury",
+     "value": "CTP"
+    }
+   ]
+  },
+  {
+   "level": "Sub Registrar Office",
+   "parents": [
+    [
+     "District",
+     "AHMEDABAD"
+    ]
+   ],
+   "syncedAt": "2026-12-26T12:05:09.656Z",
+   "options": [
+    {
+     "text": "S.R.O -  Ahmedabad-3 Memnagar",
+     "value": "27697-11"
+    },
+    {
+     "text": "S.R.O -  Ahmedabad-1 City",
+     "value": "27698-11"
+    },
+    {
+     "text": "S.R.O -  Ahmedabad-2 Vadaj",
+     "value": "27699-11"
+    },
+    {
+     "text": "S.R.O -  Ahmedabad-6 Naroda",
+     "value": "27700-11"
+    },
+    {
+     "text": "S.R.O -  Sanand",
+     "value": "27701-77"
+    },
+    {
+     "text": "S.R.O -  Viramgam",
+     "value": "27702-77"
+    },
+    {
+     "text": "S.R.O -  Ahmedabad-7 Odhav",
+     "value": "27703-11"
+    },
+    {
+     "text": "S.R.O -  Ahmedabad-5 Narol",
+     "value": "27704-11"
+    },
+    {
+     "text": "S.R.O -  Ahmedabad-4 Paldi",
+     "value": "27705-11"
+    },
+    {
+     "text": "S.R.O -  Dholka",
+     "value": "27706-77"
+    },
+    {
+     "text": "S.R.O -  Dhandhuka",
+     "value": "27707-77"
+    },
+    {
+     "text": "S.R.O - BAVALA",
+     "value": "28598-77"
+    },
+    {
+     "text": "S.R.O - MANDAL",
+     "value": "28703-77"
+    },
+    {
+     "text": "S.R.O - DETROJ",
+     "value": "28704-77"
+    },
+    {
+     "text": "S.R.O -  Ahmedabad-8 Sola",
+     "value": "31926-11"
+    },
+    {
+     "text": "S.R.O -  Ahmedabad-9 Bopal",
+     "value": "31927-11"
+    },
+    {
+     "text": "S.R.O -  Ahmedabad-10 Vejalpur",
+     "value": "31928-11"
+    },
+    {
+     "text": "S.R.O-   Ahmedabad - 11 Aslali",
+     "value": "31929-11"
+    },
+    {
+     "text": "S.R.O-  Ahmedabad - 12 Nikol",
+     "value": "31930-11"
+    },
+    {
+     "text": "S.R.O- Ahmedabad - 13 City Taluka Agri",
+     "value": "31931-11"
+    },
+    {
+     "text": "S.R.O-  Ahmedabad - 14 Daskroi Taluka Agri",
+     "value": "31932-11"
+    },
+    {
+     "text": "S.R.O.-Dholera",
+     "value": "52067-77"
+    },
+    {
+     "text": "S.R.O- Ahmedabad - 13 (SABARMATI)",
+     "value": "129529-11"
+    },
+    {
+     "text": "S.R.O-  Ahmedabad - 14 VASTRAL",
+     "value": "129530-11"
+    }
+   ]
+  },
+  {
+   "level": "Sub Registrar Office",
+   "parents": [
+    [
+     "District",
+     "ANAND"
+    ]
+   ],
+   "syncedAt": "2026-12-26T10:32:13.257Z",
+   "options": [
+    {
+     "text": "S.R.O -  Anand",
+     "value": "27756-33"
+    },
+    {
+     "text": "S.R.O -  PETLAD",
+     "value": "27757-33"
+    },
+    {
+     "text": "S.R.O -  BORSAD",
+     "value": "27758-33"
+    },
+    {
+     "text": "S.R.O - KHAMBHAT",
+     "value": "27759-33"
+    },
+    {
+     "text": "S.R.O - UMRETH",
+     "value": "28663-33"
+    },
+    {
+     "text": "S.R.O - TARAPUR",
+     "value": "28664-33"
+    },
+    {
+     "text": "S.R.O - SOJITRA",
+     "value": "28665-33"
+    },
+    {
+     "text": "S.R.O - ANKLAV",
+     "value": "28666-33"
+    }
+   ]
+  },
+  {
+   "level": "Mouje",
+   "parents": [
+    [
+     "District",
+     "AHMEDABAD"
+    ],
+    [
+     "Sub Registrar Office",
+     "S.R.O -  Ahmedabad-1 City"
+    ]
+   ],
+   "syncedAt": "2026-12-26T12:05:24.922Z",
+   "options": [
+    {
+     "text": "ACHER",
+     "value": "20002"
+    },
+    {
+     "text": "AHMADABAD",
+     "value": "20004"
+    },
+    {
+     "text": "AHMADABAD CANTONME",
+     "value": "20003"
+    },
+    {
+     "text": "AMRAIWADI",
+     "value": "20005"
+    },
+    {
+     "text": "ASARWA",
+     "value": "20006"
+    },
+    {
+     "text": "ASLALI",
+     "value": "20007"
+    },
+    {
+     "text": "BAHERAMPURA",
+     "value": "20008"
+    },
+    {
+     "text": "BAKROL",
+     "value": "20009"
+    },
+    {
+     "text": "BAKROL BADRABAD",
+     "value": "20010"
+    },
+    {
+     "text": "BARDOLPURA",
+     "value": "20"
+    },
+    {
+     "text": "BAREJADI",
+     "value": "20011"
+    },
+    {
+     "text": "BHADAJ",
+     "value": "20012"
+    },
+    {
+     "text": "BHAT",
+     "value": "20013"
+    },
+    {
+     "text": "BHAVANPURA",
+     "value": "21"
+    },
+    {
+     "text": "BHUVALADI",
+     "value": "20014"
+    },
+    {
+     "text": "BOPAL",
+     "value": "20015"
+    },
+    {
+     "text": "CHANDIAL",
+     "value": "20016"
+    },
+    {
+     "text": "CHANDISAR",
+     "value": "20018"
+    },
+    {
+     "text": "CHANDKHEDA -",
+     "value": "20019"
+    },
+    {
+     "text": "CHANDLODIA",
+     "value": "20020"
+    },
+    {
+     "text": "CHANGISPUR",
+     "value": "20021"
+    },
+    {
+     "text": "CHANGODAR",
+     "value": "20022"
+    },
+    {
+     "text": "CHENPUR",
+     "value": "20024"
+    },
+    {
+     "text": "CHHADAVAD",
+     "value": "20025"
+    },
+    {
+     "text": "CHHARODI",
+     "value": "20026"
+    },
+    {
+     "text": "CHILODA NARODA TPS NO 99",
+     "value": "20027"
+    },
+    {
+     "text": "CHILODA-NARODA- DRAFT SUBMITTED TPS NO - 99",
+     "value": "20028"
+    },
+    {
+     "text": "CHOSAR",
+     "value": "20029"
+    },
+    {
+     "text": "DADUKA",
+     "value": "20030"
+    },
+    {
+     "text": "DANI-LIMDA",
+     "value": "20031"
+    },
+    {
+     "text": "DARIAPUR",
+     "value": "20033"
+    },
+    {
+     "text": "DARIYAPUR-1",
+     "value": "12"
+    },
+    {
+     "text": "DARIYAPUR-2",
+     "value": "13"
+    },
+    {
+     "text": "DARIYAPUR-KAJIPUR",
+     "value": "20034"
+    },
+    {
+     "text": "DHAMATVAN",
+     "value": "20035"
+    },
+    {
+     "text": "DODAR",
+     "value": "20036"
+    },
+    {
+     "text": "ELLIS BRIDGE- FINAL TPS NO - 3",
+     "value": "20037"
+    },
+    {
+     "text": "ENASAN",
+     "value": "20038"
+    },
+    {
+     "text": "FATEWADI",
+     "value": "20039"
+    },
+    {
+     "text": "GAMADI",
+     "value": "20040"
+    },
+    {
+     "text": "GATARAD",
+     "value": "20041"
+    },
+    {
+     "text": "GERATNAGAR",
+     "value": "20042"
+    },
+    {
+     "text": "GHATLODIA",
+     "value": "20043"
+    },
+    {
+     "text": "GHODASAR",
+     "value": "20044"
+    },
+    {
+     "text": "GHUMA",
+     "value": "20045"
+    },
+    {
+     "text": "GIRAMTHA",
+     "value": "20046"
+    },
+    {
+     "text": "GOTA",
+     "value": "20047"
+    },
+    {
+     "text": "GYASPUR",
+     "value": "20049"
+    },
+    {
+     "text": "HAJIPURA",
+     "value": "93081"
+    },
+    {
+     "text": "HANSOL",
+     "value": "20050"
+    },
+    {
+     "text": "HANSPURA",
+     "value": "20051"
+    },
+    {
+     "text": "HATHIJAN",
+     "value": "20052"
+    },
+    {
+     "text": "HATHIPURA",
+     "value": "18"
+    },
+    {
+     "text": "HIRAPUR",
+     "value": "20053"
+    },
+    {
+     "text": "ISANPUR",
+     "value": "20054"
+    },
+    {
+     "text": "JAGATPUR",
+     "value": "20055"
+    },
+    {
+     "text": "JAMALPUR-1",
+     "value": "14"
+    },
+    {
+     "text": "JAMALPUR-2",
+     "value": "15"
+    },
+    {
+     "text": "JAMALPUR-3",
+     "value": "20057"
+    },
+    {
+     "text": "JETALPUR",
+     "value": "20058"
+    },
+    {
+     "text": "JODHPUR",
+     "value": "20059"
+    },
+    {
+     "text": "KAJIPUR-KAGDIWAD",
+     "value": "51"
+    },
+    {
+     "text": "KALI",
+     "value": "20060"
+    },
+    {
+     "text": "KALUPUR",
+     "value": "20061"
+    },
+    {
+     "text": "KALUPUR-1",
+     "value": "2"
+    },
+    {
+     "text": "KALUPUR-2",
+     "value": "3"
+    },
+    {
+     "text": "KALUPUR-3",
+     "value": "1"
+    },
+    {
+     "text": "KANBHA",
+     "value": "20062"
+    },
+    {
+     "text": "KANGALPURI",
+     "value": "20063"
+    },
+    {
+     "text": "KANKARIA",
+     "value": "20064"
+    },
+    {
+     "text": "KANTODIA",
+     "value": "25"
+    },
+    {
+     "text": "KASINDRA",
+     "value": "20065"
+    },
+    {
+     "text": "KAZIPUR-KAGDIWAD",
+     "value": "20066"
+    },
+    {
+     "text": "KHADIA-1",
+     "value": "4"
+    },
+    {
+     "text": "KHADIA-2",
+     "value": "5"
+    },
+    {
+     "text": "KHADIA-3",
+     "value": "6"
+    },
+    {
+     "text": "KHODIAR",
+     "value": "20070"
+    },
+    {
+     "text": "KHOKARA MAHEMDABAD EAST TPS NO51",
+     "value": "20072"
+    },
+    {
+     "text": "KHOKHARA -MEHMADAVAD",
+     "value": "20073"
+    },
+    {
+     "text": "KHOKHRA",
+     "value": "20074"
+    },
+    {
+     "text": "KOCHRAB",
+     "value": "20077"
+    },
+    {
+     "text": "KOTARPUR",
+     "value": "20078"
+    },
+    {
+     "text": "KUBADTHAL",
+     "value": "20079"
+    },
+    {
+     "text": "KUHA",
+     "value": "20080"
+    },
+    {
+     "text": "KUJAD",
+     "value": "20081"
+    },
+    {
+     "text": "LAMBHA",
+     "value": "20083"
+    },
+    {
+     "text": "LAPKAMAN -",
+     "value": "20085"
+    },
+    {
+     "text": "LAXIMIPUR",
+     "value": "20086"
+    },
+    {
+     "text": "LILAPUR",
+     "value": "20087"
+    },
+    {
+     "text": "MADHUPURA",
+     "value": "20088"
+    },
+    {
+     "text": "MAKARBA",
+     "value": "20089"
+    },
+    {
+     "text": "MANINAGAR",
+     "value": "20090"
+    },
+    {
+     "text": "MEMNAGAR",
+     "value": "20091"
+    },
+    {
+     "text": "MIROLI",
+     "value": "20092"
+    },
+    {
+     "text": "MOTERA -",
+     "value": "20094"
+    },
+    {
+     "text": "MUTHIA",
+     "value": "20096"
+    },
+    {
+     "text": "NAJ",
+     "value": "20097"
+    },
+    {
+     "text": "NANDEJ",
+     "value": "20098"
+    },
+    {
+     "text": "NANI DEVTI",
+     "value": "20099"
+    },
+    {
+     "text": "NARODA",
+     "value": "20100"
+    },
+    {
+     "text": "NAROL",
+     "value": "20101"
+    },
+    {
+     "text": "NAVRANGPURA",
+     "value": "20102"
+    },
+    {
+     "text": "NIKOL",
+     "value": "20103"
+    },
+    {
+     "text": "OAD",
+     "value": "20104"
+    },
+    {
+     "text": "ODHAV",
+     "value": "20105"
+    },
+    {
+     "text": "OGANAJ",
+     "value": "20106"
+    },
+    {
+     "text": "OKAF",
+     "value": "20107"
+    },
+    {
+     "text": "PALDI",
+     "value": "20108"
+    },
+    {
+     "text": "PALDI KANKAJ",
+     "value": "20109"
+    },
+    {
+     "text": "PARDHOL",
+     "value": "20110"
+    },
+    {
+     "text": "RAIKHAD",
+     "value": "7"
+    },
+    {
+     "text": "RAILWAYPUR",
+     "value": "11"
+    },
+    {
+     "text": "RAJ-HIRPUR",
+     "value": "20114"
+    },
+    {
+     "text": "RAJPUR",
+     "value": "22"
+    },
+    {
+     "text": "RAJPUR - HIRAPUR- FINAL TPS NO - 9",
+     "value": "20115"
+    },
+    {
+     "text": "RAJPUR-HIRPUR-RAKHIYAL",
+     "value": "20116"
+    },
+    {
+     "text": "RAKHIAL",
+     "value": "20117"
+    },
+    {
+     "text": "RAMOL",
+     "value": "20118"
+    },
+    {
+     "text": "RANIP",
+     "value": "20119"
+    },
+    {
+     "text": "RAYPUR",
+     "value": "20120"
+    },
+    {
+     "text": "ROPDA",
+     "value": "20122"
+    },
+    {
+     "text": "RUGHNATHPURA",
+     "value": "23"
+    },
+    {
+     "text": "SAIJPUR BOGHA",
+     "value": "20123"
+    },
+    {
+     "text": "SAIJPUR-GOPALPUR",
+     "value": "20124"
+    },
+    {
+     "text": "SARDARNAGAR",
+     "value": "24"
+    },
+    {
+     "text": "SARKHEJ",
+     "value": "20125"
+    },
+    {
+     "text": "SARSAVDI",
+     "value": "20126"
+    },
+    {
+     "text": "SHAHERKOTDA",
+     "value": "20127"
+    },
+    {
+     "text": "SHAHPUR-1",
+     "value": "8"
+    },
+    {
+     "text": "SHAHPUR-2",
+     "value": "9"
+    },
+    {
+     "text": "SHAHPUR-3",
+     "value": "10"
+    },
+    {
+     "text": "SHAHVADI",
+     "value": "20129"
+    },
+    {
+     "text": "SHEKHPUR - KHANPUR",
+     "value": "20130"
+    },
+    {
+     "text": "SHILAJ",
+     "value": "20131"
+    },
+    {
+     "text": "SINGARVA",
+     "value": "20132"
+    },
+    {
+     "text": "SOLA",
+     "value": "20134"
+    },
+    {
+     "text": "TAJPUR",
+     "value": "20136"
+    },
+    {
+     "text": "THALTEJ",
+     "value": "20138"
+    },
+    {
+     "text": "TIMBA",
+     "value": "20140"
+    },
+    {
+     "text": "TRAGAD",
+     "value": "20141"
+    },
+    {
+     "text": "USMANPURA",
+     "value": "20142"
+    },
+    {
+     "text": "VADAJ",
+     "value": "20143"
+    },
+    {
+     "text": "VAHELAL",
+     "value": "20144"
+    },
+    {
+     "text": "VANCH",
+     "value": "20145"
+    },
+    {
+     "text": "VASAI",
+     "value": "20146"
+    },
+    {
+     "text": "VASANA",
+     "value": "20147"
+    },
+    {
+     "text": "VASTRAL",
+     "value": "20148"
+    },
+    {
+     "text": "VASTRAPUR",
+     "value": "20149"
+    },
+    {
+     "text": "VATVA",
+     "value": "20151"
+    },
+    {
+     "text": "VINJHOL",
+     "value": "20152"
+    },
+    {
+     "text": "VIRAMGAM",
+     "value": "20155"
+    },
+    {
+     "text": "VISALPUR",
+     "value": "20156"
+    },
+    {
+     "text": "ZAMP",
+     "value": "20157"
+    },
+    {
+     "text": "ZANU",
+     "value": "20158"
+    },
+    {
+     "text": "ZOLAPUR",
+     "value": "20159"
+    }
+   ]
+  }
+ ]
+}

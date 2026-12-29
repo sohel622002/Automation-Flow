@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 import Icon from './Icon';
 
-// `side` slides the dialog in from the right, for longer forms.
-export default function Modal({ title, description, onClose, children, footer, side = false }) {
+// `side` slides the dialog in from the right, for longer forms. `wide` is for tables.
+export default function Modal({ title, description, onClose, children, footer, side = false, wide = false }) {
   useEffect(() => {
     const onKeyDown = (e) => e.key === 'Escape' && onClose();
     document.addEventListener('keydown', onKeyDown);
@@ -11,7 +11,7 @@ export default function Modal({ title, description, onClose, children, footer, s
 
   return (
     <div
-      className={`fixed inset-0 z-40 flex bg-overlay/45 ${side ? 'justify-end' : 'items-center justify-center p-4'}`}
+      className={`fixed inset-0 z-40 flex bg-overlay/30 backdrop-blur-[2px] ${side ? 'justify-end' : 'items-center justify-center p-4'}`}
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
@@ -19,13 +19,13 @@ export default function Modal({ title, description, onClose, children, footer, s
         aria-modal="true"
         aria-label={title}
         className={`flex flex-col bg-dialog shadow-2xl ${
-          side ? 'h-full w-full max-w-2xl' : 'max-h-[85vh] w-full max-w-md rounded-xl border border-border-overlay'
+          side ? 'm-2 w-full max-w-2xl overflow-hidden rounded-xl border border-border-overlay' : `max-h-[85vh] w-full ${wide ? 'max-w-2xl' : 'max-w-md'} overflow-hidden rounded-xl border border-border-overlay`
         }`}
       >
         <div className="flex items-start justify-between gap-3 border-b border-border px-6 py-4">
           <div>
-            <h2 className="text-lg font-semibold leading-tight">{title}</h2>
-            {description && <p className="mt-1 text-sm text-foreground-lighter">{description}</p>}
+            <h2 className="font-display text-lg font-semibold leading-tight">{title}</h2>
+            {description && <p className="mt-1 text-[13px] text-foreground-lighter">{description}</p>}
           </div>
           <button
             type="button"
@@ -37,7 +37,7 @@ export default function Modal({ title, description, onClose, children, footer, s
           </button>
         </div>
         <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
-        {footer && <div className="flex items-center justify-end gap-2 border-t border-border px-6 py-3">{footer}</div>}
+        {footer && <div className="flex items-center justify-end gap-2 border-t border-border bg-surface-75 px-6 py-3">{footer}</div>}
       </div>
     </div>
   );

@@ -26,14 +26,37 @@ function useTicked(onShow) {
   return ticked;
 }
 
+// What is remembered: the documents ticked now, and earlier ones that have not
+// been seen on the website this time. One ticked and then unticked is dropped.
+function useKept(saved, ticked, onKeep) {
+  const [before] = useState(saved);
+  const seen = useRef(new Set());
+  const last = useRef(JSON.stringify(before));
+  const keep = useRef(onKeep);
+  useEffect(() => {
+    keep.current = onKeep;
+  });
+  useEffect(() => {
+    ticked.forEach((doc) => seen.current.add(keyOf(doc)));
+    const kept = [...before.filter((doc) => !seen.current.has(keyOf(doc))), ...ticked];
+    const next = JSON.stringify(kept);
+    if (next === last.current) return;
+    last.current = next;
+    keep.current(kept);
+  }, [ticked, before]);
+  return before;
+}
+
 // Suggests which documents to look at. Picking them stays with the person.
-export default function Suggestions({ rows, total, onShow }) {
-  const [inputs, setInputs] = useState([{ id: 0, value: '' }]);
+export default function Suggestions({ rows, total, onShow, searchText = '', saved = [], onKeep }) {
+  const [inputs, setInputs] = useState([{ id: 0, value: searchText }]);
   const [limit, setLimit] = useState(PAGE);
   const [shownRow, setShownRow] = useState(null);
   const nextId = useRef(1);
   const ticked = useTicked(onShow);
   const isTicked = useMemo(() => new Set(ticked.map(keyOf)), [ticked]);
+  const before = useKept(saved, ticked, onKeep);
+  const earlier = before.filter((doc) => !isTicked.has(keyOf(doc)));
   const typed = useDeferredValue(inputs);
   const terms = useMemo(() => typed.map((i) => i.value.trim()).filter(Boolean), [typed]);
   const matches = useMemo(() => matchDocuments(rows, terms), [rows, terms]);
@@ -74,6 +97,25 @@ export default function Suggestions({ rows, total, onShow }) {
               </li>
             ))}
           </ul>
+        )}
+        {earlier.length > 0 && (
+          <>
+            <p className="mt-2 text-xs text-foreground-lighter">Ticked last time</p>
+            <ul className="mt-1 flex max-h-20 flex-wrap gap-1.5 overflow-y-auto">
+              {earlier.map((doc) => (
+                <li key={keyOf(doc)}>
+                  <button
+                    type="button"
+                    title="Show on the website"
+                    onClick={() => onShow(doc)}
+                    className="focus-ring tabular rounded-full border border-border-strong px-2.5 py-0.5 text-xs text-foreground-light cursor-pointer"
+                  >
+                    {doc.no} / {doc.year}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
         )}
       </div>
       <p className="text-sm font-semibold">

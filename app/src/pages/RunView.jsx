@@ -157,6 +157,13 @@ export default function RunView({ flow, syncField, report, entry, runId, visible
     return api.run.resume(entry.id, answer);
   }
 
+  // Saved on the search as they are ticked; the row is told without touching its status.
+  async function keepDocuments(documents) {
+    const saved = await api.entries.setDocuments(entry.id, documents);
+    if (!saved.error) onRowStatusUpdate(entry.id, undefined, { application: saved.application });
+  }
+
+  const searchText = entry.data[flow.field_list.find((f) => /search.?text/i.test(f))] || '';
   const ended = ENDED.includes(runStatus);
   const groups = fieldGroups(flow);
   const summary = syncField ? null : rowSummary(flow, { ...entry, data });
@@ -182,7 +189,7 @@ export default function RunView({ flow, syncField, report, entry, runId, visible
           </button>
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="truncate text-lg font-semibold leading-tight">
+              <h2 className="truncate font-display text-lg font-semibold leading-tight">
                 {syncField ? `Updating the ${label(syncField)} list` : summary.title}
               </h2>
               <p className="truncate text-[13px] text-foreground-lighter">{summary?.subtitle || flow.name}</p>
@@ -194,7 +201,7 @@ export default function RunView({ flow, syncField, report, entry, runId, visible
         <div className="flex-1 overflow-y-auto px-5 py-4">
           <div aria-live="assertive">
             {manualPause && (
-              <div className={`rounded-xl border-2 border-warning-500 bg-warning-200 ${manualPause.review ? 'mb-4 p-3' : 'mb-5 p-4'}`}>
+              <div className={`rounded-lg border border-warning-400 bg-warning-200 ${manualPause.review ? 'mb-4 p-3' : 'mb-5 p-4'}`}>
                 <p className={`font-semibold text-warning-600 ${manualPause.review ? 'text-sm' : 'text-xl'}`}>Your turn</p>
                 <p className={`mt-1 text-foreground ${manualPause.review ? 'text-[13px]' : 'text-[15px]'}`}>{manualPause.label}</p>
                 {manualPause.review ? (
@@ -225,7 +232,15 @@ export default function RunView({ flow, syncField, report, entry, runId, visible
             )}
           </div>
 
-          {results && <Suggestions {...results} onShow={(target) => api.report.show(entry.id, target)} />}
+          {results && (
+            <Suggestions
+              {...results}
+              searchText={searchText}
+              saved={entry.application?.documents}
+              onKeep={keepDocuments}
+              onShow={(target) => api.report.show(entry.id, target)}
+            />
+          )}
 
           {runStatus === 'running' && (
             <p className="mb-5 rounded-lg bg-brand-200 px-4 py-3 text-sm text-brand-link">{stepText}…</p>

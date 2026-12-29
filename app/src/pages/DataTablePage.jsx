@@ -1,21 +1,23 @@
-import { Fragment, useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import api from '../lib/api';
 import Button from '../components/Button';
 import Icon from '../components/Icon';
+import RowMenu from '../components/RowMenu';
 import PageHeader from '../components/PageHeader';
 import StatusPill from '../components/StatusPill';
 import RowModal from '../components/RowModal';
 import { inputClass, panelClass } from '../components/ui';
-import Application from '../components/Application';
+import SearchDetails from '../components/SearchDetails';
 import { useFeedback } from '../lib/feedback';
 import { fieldGroups, label, missingFields, rowSummary } from '../lib/rows';
 
+// The counts above the table, which are also how it is filtered.
 const FILTERS = [
-  ['all', 'All', () => true],
-  ['todo', 'To run', (s) => ['pending', 'incomplete', 'stopped'].includes(s)],
-  ['you', 'Your turn', (s) => s === 'paused'],
-  ['done', 'Done', (s) => s === 'done'],
-  ['failed', 'Failed', (s) => s === 'failed'],
+  ['all', 'All searches', () => true, 'bg-brand-500'],
+  ['todo', 'To run', (s) => ['pending', 'incomplete', 'stopped'].includes(s), 'bg-foreground-muted'],
+  ['you', 'Your turn', (s) => s === 'paused', 'bg-warning-500'],
+  ['done', 'Done', (s) => s === 'done', 'bg-success-600'],
+  ['failed', 'Failed', (s) => s === 'failed', 'bg-destructive-500'],
 ];
 
 function emptyData(fieldList) {
@@ -28,6 +30,7 @@ function emptyData(fieldList) {
 const dayOf = (when) => new Date(when).toLocaleDateString('en-CA');
 const today = () => dayOf(Date.now());
 const readable = (when) => new Date(when).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const timeOf = (when) => new Date(when).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
 // Until the app is restarted after an update, rows may not carry their own date yet.
 const addedAt = (entry) => entry.created_at || entry.updated_at;
 
@@ -50,6 +53,7 @@ export default function DataTablePage({
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(50);
   const { toast, confirm } = useFeedback();
+  const tableTop = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -175,7 +179,7 @@ export default function DataTablePage({
     ...(groups.read.length ? ['Total fee'] : []),
     'Status',
   ];
-  headings.unshift('Date');
+  headings.unshift('Date', 'Application No');
 
   const needle = query.trim().toLowerCase();
   const test = FILTERS.find(([key]) => key === filter)[2];
@@ -191,12 +195,18 @@ export default function DataTablePage({
   const current = Math.min(page, pages - 1);
   const shown = matching.slice(current * pageSize, (current + 1) * pageSize);
 
-  // Anywhere on a row opens it, except its buttons and status. Dragging to copy
-  // a number is not a click.
-  function toggleRow(event, id) {
+  // Anywhere on a row opens its details, except its buttons and status. Dragging
+  // to copy a number is not a click.
+  function openDetails(event, id) {
     if (event.target.closest('button, a, input, select, label, [data-no-toggle]')) return;
     if (window.getSelection().toString()) return;
-    setOpenId((openNow) => (openNow === id ? null : id));
+    setOpenId(id);
+  }
+
+  // The page buttons are under the table, so a new page is brought to its top.
+  function turnTo(next) {
+    setPage(next);
+    tableTop.current?.scrollIntoView({ block: 'nearest' });
   }
 
   function pickDate(value) {
@@ -204,6 +214,7 @@ export default function DataTablePage({
     setPage(0);
   }
   const hasUser = !groups.byAccount || accounts.length > 0;
+  const opened = entries.find((e) => e.id === openId);
 
   return (
     <div className="mx-auto max-w-[100rem]">
@@ -219,6 +230,24 @@ export default function DataTablePage({
           <p className="text-sm text-warning-600">Add a website user first, so searches can sign in.</p>
           <Button onClick={() => onGoTo('users')}>Add a user</Button>
         </div>
+      )}
+
+      {opened && (
+        <SearchDetails
+          flow={flow}
+          entry={opened}
+          groups={groups}
+          userName={userNameOf(opened)}
+          status={opened.application?.payment === 'paid' && opened.id !== activeEntryId ? 'paid' : statusOf(opened)}
+          added={`${readable(addedAt(opened))}, ${timeOf(addedAt(opened))}`}
+          locked={opened.id === activeEntryId}
+          onChange={(next) => setEntries((prev) => prev.map((e) => (e.id === next.id ? next : e)))}
+          onEdit={() => {
+            setOpenId(null);
+            openForm(opened);
+          }}
+          onClose={() => setOpenId(null)}
+        />
       )}
 
       {editing && (
@@ -244,9 +273,8 @@ export default function DataTablePage({
         </div>
       ) : (
         <>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-1" role="group" aria-label="Show">
-              {FILTERS.map(([key, text, match]) => {
+          <div className={`${panelClass} mb-4 grid grid-cols-5 divide-x divide-border overflow-hidden`} role="group" aria-label="Show">
+              {FILTERS.map(([key, text, match, dot]) => {
                 const count = scoped.filter((e) => match(statusOf(e))).length;
                 return (
                   <button
@@ -257,19 +285,38 @@ export default function DataTablePage({
                       setFilter(key);
                       setPage(0);
                     }}
-                    className={`focus-ring tabular rounded-full border px-3 py-1 text-[13px] cursor-pointer ${
-                      filter === key
-                        ? 'border-foreground bg-foreground font-semibold text-background'
-                        : 'border-border-control text-foreground-light hover:bg-surface-100'
-                    }`}
+                    className={`focus-inset relative px-4 py-2.5 text-left cursor-pointer ${filter === key ? 'bg-selection' : 'hover:bg-surface-75'}`}
                   >
-                    {text} <span className="opacity-70">{count}</span>
+                    <span className="flex items-center gap-2 whitespace-nowrap text-xs text-foreground-lighter">
+                      <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
+                      {text}
+                    </span>
+                    <span className="tabular mt-1 block font-display text-2xl font-semibold leading-none">
+                      {count.toLocaleString('en-IN')}
+                    </span>
+                    {filter === key && <span className="absolute inset-x-0 bottom-0 h-0.5 bg-brand-500" />}
                   </button>
                 );
               })}
-            </div>
+          </div>
+
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <label className="relative block w-72">
+              <Icon name="search" className="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-foreground-muted" />
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setPage(0);
+                }}
+                placeholder="Find by village, number, user…"
+                aria-label="Find a search"
+                className={`${inputClass} !pl-8`}
+              />
+            </label>
             <div className="flex flex-wrap items-center gap-2">
-              <label className="flex items-center gap-2 text-[13px] text-foreground-light">
+              <label className="flex items-center gap-2 text-[13px] text-foreground-lighter">
                 Added on
                 <input
                   type="date"
@@ -281,30 +328,18 @@ export default function DataTablePage({
               </label>
               {date !== today() && <Button onClick={() => pickDate(today())}>Today</Button>}
               {date && <Button onClick={() => pickDate('')}>All dates</Button>}
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setPage(0);
-                }}
-                placeholder="Find by village, number, user…"
-                aria-label="Find a search"
-                className={`${inputClass} !w-64`}
-              />
             </div>
           </div>
 
-          {/* The table scrolls in its own frame, both ways, under a fixed header. */}
-          {/* Keyed so that a new page starts at its top. */}
-          <div key={current} className={`${panelClass} max-h-[calc(100vh-16rem)] min-h-52 overflow-auto`}>
+          {/* As tall as its rows: the page scrolls, and the table only sideways. */}
+          <div ref={tableTop} className={`${panelClass} overflow-x-auto`}>
           <table className="w-full border-separate border-spacing-0 text-left text-[13px]">
             <thead>
               <tr>
                 {headings.map((heading, i) => (
                   <th
                     key={heading}
-                    className={`sticky top-0 z-10 whitespace-nowrap border-b border-border-strong bg-surface-200 px-2 py-2 text-xs font-semibold text-foreground-light first:pl-3 ${i === headings.length - 1 ? '!right-0 !z-20 border-l' : ''} ${heading === 'Total fee' ? 'text-right' : ''} ${heading === 'Date' ? '!pl-8' : ''}`}
+                    className={`whitespace-nowrap border-b border-r border-border bg-surface-75 px-3 py-2.5 text-xs font-medium text-foreground-lighter last:border-r-0 [&:nth-last-child(2)]:border-r-0 ${i === headings.length - 1 ? 'sticky right-0 z-10 border-l' : ''} ${heading === 'Total fee' ? 'text-right' : ''}`}
                   >
                     {heading}
                   </th>
@@ -328,42 +363,39 @@ export default function DataTablePage({
                 const status = statusOf(entry);
                 const summary = rowSummary(flow, entry);
                 const active = entry.id === activeEntryId;
-                const open = openId === entry.id;
                 const paid = entry.application?.payment === 'paid';
-                const missing = missingFields(flow, entry.data);
                 const main = detailFields.find((field) => /description/i.test(field)) || detailFields[0];
                 const rest = detailFields
                   .filter((field) => field !== main && entry.data[field] && !/payment|land.?type/i.test(field))
                   .sort((a, b) => /text/i.test(b) - /text/i.test(a));
                 const years = yearFields.map((field) => entry.data[field]).filter(Boolean);
-                const cell = 'border-b border-border px-2 py-2 align-top group-last:border-b-0';
+                const cell = 'border-b border-r border-border-secondary px-3 py-2.5 align-top group-last:border-b-0 last:border-r-0 [&:nth-last-child(2)]:border-r-0';
                 return (
-                  <Fragment key={entry.id}>
                     <tr
-                      onClick={(e) => toggleRow(e, entry.id)}
-                      className={`group cursor-pointer ${status === 'paused' ? 'bg-warning-200' : 'bg-surface-100 hover:bg-selection'}`}>
-                      <td className={`${cell} tabular whitespace-nowrap pl-2`}>
-                        <div className="flex items-start gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setOpenId(open ? null : entry.id)}
-                            aria-expanded={open}
-                            aria-label={open ? 'Hide details' : 'Show details'}
-                            className="focus-ring rounded p-0.5 text-foreground-muted hover:text-foreground cursor-pointer"
-                          >
-                            <Icon name="chevron" className={`h-3.5 w-3.5 ${open ? 'rotate-90' : ''}`} />
-                          </button>
-                          <div>
-                            {readable(addedAt(entry))}
-                            <div className="text-xs text-foreground-lighter">
-                              {new Date(addedAt(entry)).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}
-                            </div>
-                          </div>
-                        </div>
+                      key={entry.id}
+                      onClick={(e) => openDetails(e, entry.id)}
+                      className={`group cursor-pointer ${status === 'paused' ? 'bg-warning-200' : 'bg-surface-100 hover:bg-surface-75'}`}>
+                      <td className={`${cell} tabular whitespace-nowrap`}>
+                        <button
+                          type="button"
+                          onClick={() => setOpenId(entry.id)}
+                          aria-haspopup="dialog"
+                          className="focus-ring block rounded text-left cursor-pointer"
+                        >
+                          {readable(addedAt(entry))}
+                          <span className="block text-xs text-foreground-lighter">{timeOf(addedAt(entry))}</span>
+                        </button>
+                      </td>
+                      <td className={`${cell} tabular whitespace-nowrap`}>
+                        {!entry.application ? (
+                          <span className="text-foreground-muted">--</span>
+                        ) : (
+                          entry.application.applicationNo || <span className="text-foreground-muted">Not known</span>
+                        )}
                       </td>
                       {groups.byAccount && (
                         <td className={cell}>
-                          <div className="max-w-32 truncate font-semibold" title={userNameOf(entry)}>
+                          <div className="max-w-32 truncate font-medium" title={userNameOf(entry)}>
                             {userNameOf(entry) || 'No user'}
                           </div>
                         </td>
@@ -384,13 +416,6 @@ export default function DataTablePage({
                             </span>
                           ))}
                         </div>
-                        {entry.application && (
-                          <div className="tabular text-xs text-foreground-light">
-                            {entry.application.applicationNo
-                              ? `Application ${entry.application.applicationNo}`
-                              : 'Application filed, number not known'}
-                          </div>
-                        )}
                       </td>
                       {yearFields.length > 0 && (
                         <td className={`${cell} tabular whitespace-nowrap`}>{years.join('–')}</td>
@@ -400,7 +425,7 @@ export default function DataTablePage({
                           {summary.amount && `₹${summary.amount.value}`}
                         </td>
                       )}
-                      <td className={`${cell} sticky right-0 border-l bg-inherit`}>
+                      <td className={`${cell} sticky right-0 border-l !py-2.5 bg-inherit`}>
                         <div className="flex items-center justify-between gap-2 whitespace-nowrap">
                         {entry.status === 'failed' && entry.error_message ? (
                           <span
@@ -422,7 +447,7 @@ export default function DataTablePage({
                               <Button size="tiny" variant="ghost" onClick={() => stopRun(entry)}>
                                 Stop
                               </Button>
-                              <Button size="tiny" variant={status === 'paused' ? 'warning' : 'primary'} onClick={onShowRun}>
+                              <Button size="tiny" variant={status === 'paused' ? 'warning' : 'soft'} onClick={onShowRun}>
                                 View run
                               </Button>
                             </>
@@ -433,7 +458,7 @@ export default function DataTablePage({
                           ) : paid ? (
                             <Button
                               size="tiny"
-                              variant="primary"
+                              variant="soft"
                               disabled={activeEntryId !== null || !entry.application.applicationNo}
                               title={
                                 !entry.application.applicationNo
@@ -453,7 +478,7 @@ export default function DataTablePage({
                           ) : (
                             <Button
                               size="tiny"
-                              variant={status === 'done' ? 'default' : 'primary'}
+                              variant={status === 'done' ? 'default' : 'soft'}
                               disabled={activeEntryId !== null}
                               title={activeEntryId !== null ? 'Another run is in progress' : undefined}
                               onClick={() => startRun(entry)}
@@ -462,52 +487,16 @@ export default function DataTablePage({
                             </Button>
                           )}
                         </div>
+                        <RowMenu
+                          items={[
+                            { label: 'Edit', icon: 'edit', disabled: active, onSelect: () => openForm(entry) },
+                            { label: 'Duplicate', icon: 'copy', onSelect: () => openForm(null, entry) },
+                            { label: 'Delete', icon: 'trash', danger: true, disabled: active, onSelect: () => deleteRow(entry) },
+                          ]}
+                        />
                         </div>
                       </td>
                     </tr>
-
-                    {open && (
-                      <tr>
-                        <td colSpan={headings.length} className="border-b border-border bg-surface-75 px-9 py-4">
-                      {entry.status === 'failed' && entry.error_message && (
-                        <p className="mb-3 text-destructive-600">{entry.error_message.replace('Check needed: ', '')}</p>
-                      )}
-                      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-3">
-                        {[...groups.location, ...groups.details, ...groups.read].map((f) => (
-                          <div key={f}>
-                            <dt className="text-xs text-foreground-lighter">{label(f)}</dt>
-                            <dd className="wrap-break-word text-sm">{entry.data[f] || 'Not set'}</dd>
-                          </div>
-                        ))}
-                        {entry.result && (
-                          <div>
-                            <dt className="text-xs text-foreground-lighter">Result</dt>
-                            <dd className="wrap-break-word text-sm">{entry.result}</dd>
-                          </div>
-                        )}
-                      </dl>
-                      {missing.length > 0 && (
-                        <p className="mt-3 text-[13px] text-warning-600">Still needed: {missing.join(', ')}</p>
-                      )}
-                      <Application
-                        key={entry.application?.applicationNo || 'none'}
-                        entry={entry}
-                        locked={active}
-                        onChange={(next) => setEntries((prev) => prev.map((e) => (e.id === next.id ? next : e)))}
-                      />
-                      <div className="mt-4 flex gap-1.5">
-                        <Button disabled={active} onClick={() => openForm(entry)}>
-                          Edit
-                        </Button>
-                        <Button onClick={() => openForm(null, entry)}>Duplicate</Button>
-                        <Button variant="destructive" disabled={active} onClick={() => deleteRow(entry)}>
-                          Delete
-                        </Button>
-                      </div>
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
                 );
               })}
             </tbody>
@@ -541,13 +530,13 @@ export default function DataTablePage({
                   ))}
                 </select>
               </label>
-              <Button disabled={current === 0} onClick={() => setPage(current - 1)}>
+              <Button disabled={current === 0} onClick={() => turnTo(current - 1)}>
                 Previous
               </Button>
               <span>
                 Page {current + 1} of {pages}
               </span>
-              <Button disabled={current >= pages - 1} onClick={() => setPage(current + 1)}>
+              <Button disabled={current >= pages - 1} onClick={() => turnTo(current + 1)}>
                 Next
               </Button>
             </div>

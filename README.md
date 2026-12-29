@@ -60,3 +60,9 @@ npm run dist
 - `src/` — Electron main process and backend logic
 - `app/` — renderer (frontend) application
 - `preload.js` — Electron preload script
+
+## The built-in flow
+
+The flow and the synced dropdown lists ship inside the app (`src/main/builtin/flow.json`), so a new PC only needs a website user. No users, passwords or searches are included.
+
+When the website changes: fix the step on the **Automation** page, run `npm run export-flow`, then `npm run dist` and share the new exe. PCs that have not edited the flow themselves take the newer one on start.

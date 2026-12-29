@@ -134,7 +134,8 @@ async function verifyForm(step, ctx) {
         if (type === 'fill') return { text: el.value.trim(), value: el.value.trim() };
         const option = el.options[el.selectedIndex];
         const text = option ? option.textContent.trim() : '';
-        return /^\s*(--|select\b)/i.test(text) || !text ? null : { text, value: el.value };
+        const sharing = Array.from(el.options).filter((o) => o.textContent.trim() === text).length;
+        return /^\s*(--|select\b)/i.test(text) || !text ? null : { text, value: el.value, sharing };
       }),
     inputs.map(({ type, selector }) => ({ type, selector }))
   );
@@ -147,7 +148,10 @@ async function verifyForm(step, ctx) {
     const has = shown[i];
     if (!wanted || !has || !has.text) return;
     const same = norm(s.type === 'select' && s.matchBy === 'value' ? has.value : has.text) === norm(wanted);
-    if (!same) wrong.push(`${s.field}: website has "${has.text}", this search has "${wanted}"`);
+    // The same name is not enough where several entries carry it.
+    const code = ctx.entry.data?.[selects.codeKey(s.field)];
+    const namesake = has.sharing > 1 && code && has.value !== code;
+    if (!same || namesake) wrong.push(`${s.field}: website has "${has.text}", this search has "${wanted}"`);
   });
   if (wrong.length) {
     throw new Error(`${FLAG}this application already holds different details, so nothing was changed. ${wrong.join('; ')}.`);
