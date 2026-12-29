@@ -38,10 +38,16 @@
       "preload.js",
       "package.json"
     ],
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "${productName} Setup ${version}.${ext}"
+    },
     "win": {
-      "target": "portable",
-      "icon": "build/icon.ico",
-      "signAndEditExecutable": false
+      "target": "nsis",
+      "icon": "build/icon.ico"
     }
   }
 }
