@@ -1,9 +1,17 @@
 const { BrowserView } = require('electron');
+const db = require('./db');
 
 const DEFAULT_ZOOM = 0.5;
 
 let view = null;
 let hostWindow = null;
+// The person's own choice, kept across pages, runs and restarts.
+let zoom = DEFAULT_ZOOM;
+
+// A page load or another website brings its own zoom, so ours is put back.
+function applyZoom() {
+  if (view) view.webContents.setZoomFactor(zoom);
+}
 
 function createBrowserView(mainWindow) {
   hostWindow = mainWindow;
@@ -16,10 +24,10 @@ function createBrowserView(mainWindow) {
   view.setBackgroundColor('#111111');
   mainWindow.setBrowserView(view);
   view.setBounds({ x: 0, y: 0, width: 0, height: 0 });
-  view.webContents.setZoomFactor(DEFAULT_ZOOM);
-  view.webContents.on('did-finish-load', () => {
-    view.webContents.setZoomFactor(DEFAULT_ZOOM);
-  });
+  zoom = Number(db.getSetting('website_zoom')) || DEFAULT_ZOOM;
+  applyZoom();
+  view.webContents.on('did-navigate', applyZoom);
+  view.webContents.on('did-finish-load', applyZoom);
 
   mainWindow.on('closed', () => {
     view = null;
@@ -60,15 +68,15 @@ const MAX_ZOOM = 3;
 const ZOOM_STEP = 0.1;
 
 function getZoomFactor() {
-  if (!view) return 1;
-  return view.webContents.getZoomFactor();
+  return zoom;
 }
 
 function setZoomFactor(factor) {
   if (!view) return 1;
-  const clamped = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, factor));
-  view.webContents.setZoomFactor(clamped);
-  return clamped;
+  zoom = Math.round(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, factor)) * 100) / 100;
+  applyZoom();
+  db.setSetting('website_zoom', String(zoom));
+  return zoom;
 }
 
 function zoomIn() {

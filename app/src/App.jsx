@@ -180,6 +180,7 @@ export default function App() {
             onBack={() => setRunVisible(false)}
             onSynced={() => setRunVisible(false)}
             onEnd={handleRunEnd}
+            onStartReport={(flow, entry, runId) => handleStartRun(flow, entry, runId, undefined, true)}
             onRowStatusUpdate={handleRowStatusUpdate}
           />
         )}

@@ -50,6 +50,17 @@ export function matchDocuments(rows, terms) {
   return found;
 }
 
+// Documents whose number contains the digits typed, so a number only partly
+// known is still found. The exact one comes first, then those starting with it.
+export function matchNumber(rows, digits) {
+  if (!digits) return [];
+  const rank = (no) => (no === digits ? 0 : no.startsWith(digits) ? 1 : 2);
+  return rows
+    .map((row, index) => ({ ...row, index, spans: [] }))
+    .filter((row) => englishDigits(row.no).includes(digits))
+    .sort((a, b) => rank(englishDigits(a.no)) - rank(englishDigits(b.no)) || a.index - b.index);
+}
+
 // The text around every mention, cut into plain and matched pieces.
 export function excerpt(text, spans, around = 40) {
   const windows = [];

@@ -30,7 +30,7 @@ contextBridge.exposeInMainWorld('api', {
     start: (entryId) => ipcRenderer.invoke('run:start', entryId),
     get: () => ipcRenderer.invoke('run:get'),
     sync: (flowId, field, parents) => ipcRenderer.invoke('run:sync', flowId, field, parents),
-    report: (entryId) => ipcRenderer.invoke('run:report', entryId),
+    report: (entryId, options) => ipcRenderer.invoke('run:report', entryId, options),
     resume: (entryId, answer) => ipcRenderer.invoke('run:resume', entryId, answer),
     stop: (entryId) => ipcRenderer.invoke('run:stop', entryId),
     onEvent: (callback) => {

@@ -99,17 +99,25 @@ function createHandlers(send) {
     },
 
     // The search report of a paid row. The row itself is not changed by it.
-    'run:report': (entryId) => {
+    // With onPage, the documents are read from the page the website already shows.
+    'run:report': async (entryId, options) => {
+      const onPage = !!options?.onPage;
       const entry = db.getEntry(entryId);
       if (!entry) return { error: 'Entry not found.' };
       if (entry.application?.payment !== 'paid') return { error: 'The report is available once the search is paid.' };
-      if (!entry.application.applicationNo) return { error: 'Enter the Application No on this search first.' };
+      if (!onPage && !entry.application.applicationNo) return { error: 'Enter the Application No on this search first.' };
       const flow = db.getFlow(entry.flow_id);
       const steps = flow && report.flowFor(flow);
       if (!steps) return { error: 'This flow cannot open a registered application.' };
-      const ready = withLogin(flow, entry);
+      const webContents = browserViewManager.getWebContents();
+      if (onPage && !(webContents && (await report.isDocumentPage(webContents)))) {
+        return { error: 'Open the "Application Search EC Payment History" page on the website, then press this again.' };
+      }
+      const ready = onPage ? entry : withLogin(flow, entry);
       if (!ready) return { error: 'Choose a user for this row first (Edit).' };
-      const started = engine.startRun(steps, ready, send, { isReport: true });
+      // The last step is the one that reads the documents.
+      const fromStep = onPage ? steps.steps.length - 1 : undefined;
+      const started = engine.startRun(steps, ready, send, { isReport: true, fromStep });
       return started.error ? started : { ...started, flow: steps };
     },
 

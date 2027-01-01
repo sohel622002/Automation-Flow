@@ -159,7 +159,7 @@ const NAVIGATING_STEPS = new Set(['goto', 'click', 'fill', 'select', 'radio', 'c
  * Starts a run unless one is already active. Returns at once; progress arrives
  * through onEvent.
  */
-function startRun(flow, entry, onEvent, { syncField, isReport = false } = {}) {
+function startRun(flow, entry, onEvent, { syncField, isReport = false, fromStep } = {}) {
   if (currentRun && currentRun.active) {
     const what = currentRun.syncField ? 'A list sync' : `Entry #${currentRun.entryId}`;
     return { error: `${what} is still running. Stop it or let it finish first.` };
@@ -174,7 +174,7 @@ function startRun(flow, entry, onEvent, { syncField, isReport = false } = {}) {
     onEvent(full);
   };
 
-  runEntry(flow, entry, record, syncField, isReport)
+  runEntry(flow, entry, record, syncField, isReport, fromStep)
     .catch((err) => record('error', { entryId: entry.id, message: err.message || String(err) }))
     .finally(() => {
       run.active = false;
@@ -196,8 +196,10 @@ function getRun() {
  *   list (and dependent lists) from the website, and leave the row's status alone.
  * @param {boolean} [isReport] - fetching the report of a paid search: the row
  *   stays paid whatever happens, so its status is left alone too.
+ * @param {number} [fromStep] - start at this step on the page the website is
+ *   already showing, without signing in or loading anything first.
  */
-async function runEntry(flow, entry, onEvent, syncField, isReport) {
+async function runEntry(flow, entry, onEvent, syncField, isReport, fromStep) {
   const emit = (event, payload) => {
     try {
       onEvent && onEvent(event, payload);
@@ -232,7 +234,8 @@ async function runEntry(flow, entry, onEvent, syncField, isReport) {
 
   try {
     const note = (message) => emit('syncProgress', { entryId: entry.id, message });
-    const { startAt, marker, key } = await findStartStep(flow, entry, webContents, note);
+    const { startAt, marker, key } =
+      fromStep === undefined ? await findStartStep(flow, entry, webContents, note) : { startAt: fromStep, marker: -1 };
     const state = { resumed: false, filing: false };
 
     for (let i = startAt; i < flow.steps.length; i++) {

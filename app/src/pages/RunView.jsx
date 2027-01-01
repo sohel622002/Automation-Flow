@@ -5,6 +5,7 @@ import StatusPill from '../components/StatusPill';
 import BrowserViewSlot from '../components/BrowserViewSlot';
 import Icon from '../components/Icon';
 import Suggestions from '../components/Suggestions';
+import { useFeedback } from '../lib/feedback';
 import { describeStep, fieldGroups, label, rowSummary, stages } from '../lib/rows';
 
 // The view is derived from the run's events, so replayed and live events are
@@ -82,9 +83,10 @@ function applyEvent(state, payload) {
 
 const ENDED = ['done', 'failed', 'stopped'];
 
-export default function RunView({ flow, syncField, report, entry, runId, visible, onBack, onSynced, onEnd, onRowStatusUpdate }) {
+export default function RunView({ flow, syncField, report, entry, runId, visible, onBack, onSynced, onEnd, onRowStatusUpdate, onStartReport }) {
   const [events, setEvents] = useState([]);
   const logRef = useRef(null);
+  const { toast } = useFeedback();
 
   useEffect(() => {
     // Keyed by sequence number: the replay and the live stream may overlap.
@@ -161,6 +163,13 @@ export default function RunView({ flow, syncField, report, entry, runId, visible
   async function keepDocuments(documents) {
     const saved = await api.entries.setDocuments(entry.id, documents);
     if (!saved.error) onRowStatusUpdate(entry.id, undefined, { application: saved.application });
+  }
+
+  // After paying, the website is often already on the page listing the documents.
+  async function findHere() {
+    const started = await api.run.report(entry.id, { onPage: true });
+    if (started.error) return toast(started.error, 'error');
+    onStartReport(started.flow, { ...entry, data, application }, started.runId);
   }
 
   const searchText = entry.data[flow.field_list.find((f) => /search.?text/i.test(f))] || '';
@@ -274,6 +283,12 @@ export default function RunView({ flow, syncField, report, entry, runId, visible
                     This search is complete
                     {application.applicationNo && `. Application No ${application.applicationNo}`}.
                   </p>
+                  <p className="mt-3 text-sm text-foreground">
+                    When the website shows the page with <strong>Search Property</strong>, press this.
+                  </p>
+                  <Button variant="primary" size="large" className="mt-2 w-full" onClick={findHere}>
+                    Find documents
+                  </Button>
                 </>
               ) : (
                 <>

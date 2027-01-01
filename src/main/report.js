@@ -122,15 +122,29 @@ function waitForResults(ctx, timeoutMs) {
   });
 }
 
+// Whether the website is already showing the page the documents are read from.
+async function isDocumentPage(webContents) {
+  const button = await inPage(webContents, () =>
+    Array.from(document.querySelectorAll('input[type=submit],input[type=button],button,a')).some(
+      (b) => (b.value || b.textContent).replace(/\s+/g, ' ').trim().toLowerCase() === 'search property' && b.getClientRects().length
+    )
+  ).catch(() => false);
+  if (button) return true;
+  return !!(await inPage(webContents, readResults).catch(() => null))?.rows.length;
+}
+
 // Returns what was read, for the person to work through.
 async function searchProperty(step, ctx) {
-  await pressOrAsk(
-    { text: 'Search Property', timeoutMs: step.timeoutMs || 30000, ask: 'Press "Search Property" on the website, then continue.' },
-    ctx,
-    pressControl,
-    [null, 'Search Property'],
-    'the "Search Property" button'
-  );
+  // A list already on the page is read as it is.
+  if (!(await inPage(ctx.webContents, readResults).catch(() => null))?.rows.length) {
+    await pressOrAsk(
+      { text: 'Search Property', timeoutMs: step.timeoutMs || 30000, ask: 'Press "Search Property" on the website, then continue.' },
+      ctx,
+      pressControl,
+      [null, 'Search Property'],
+      'the "Search Property" button'
+    );
+  }
   let results = await waitForResults(ctx, 120000);
   if (!results) {
     await ctx.ask('No documents are showing yet. When the list is on the website, continue.');
@@ -152,4 +166,4 @@ const showSave = (webContents) =>
     return !!button;
   });
 
-module.exports = { flowFor, openReport, searchProperty, showRow, showSave, readResults };
+module.exports = { flowFor, isDocumentPage, openReport, searchProperty, showRow, showSave, readResults };
